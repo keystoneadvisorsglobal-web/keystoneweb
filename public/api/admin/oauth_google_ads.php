@@ -1,17 +1,28 @@
 <?php
 /**
- * Keystone Command Console v4.5 — Conector OAuth 2.0 Unificado para Google Search Console API + Google Ads API (SOL-0411 / SOL-0415)
- * Reutiliza el Redirect URI autorizado /api/admin/oauth_google_ads.php solicitando scopes webmasters + adwords.
+ * Keystone Command Console v4.5 — Conector OAuth 2.0 Unificado para Google Search Console API + Google Ads API (SOL-0411 / SOL-0415 / SOL-0417)
+ * Utiliza exactamente el Redirect URI registrado en Google Cloud Console:
+ *   https://www.keystoneadvisors.cl/admin/oauth_google.php
+ * con firma criptográfica HMAC-SHA256 anti-CSRF sobre el parámetro state para soportar retorno limpio multi-host.
  */
 require_once __DIR__ . '/_core.php';
 
 AdminCore::startSecureSession();
 $cfg = AdminCore::getNotificationSettings();
-$host = AdminCore::safeHost();
-$redirectUri = 'https://' . $host . '/api/admin/oauth_google_ads.php';
+
+// Redirect URI exacto dado de alta en Google Cloud Console (36671885786-...)
+$registeredRedirectUri = 'https://www.keystoneadvisors.cl/admin/oauth_google.php';
 
 $clientId = trim((string)($cfg['google_ads_client_id'] ?? ($cfg['google_client_id'] ?? '')));
 $clientSecret = trim((string)($cfg['google_ads_client_secret'] ?? ($cfg['google_client_secret'] ?? '')));
+
+// Obtener llave HMAC interna del entorno para firmar el state OAuth sin depender de cookie cross-subdomain (www vs non-www)
+$cronRow = AdminCore::getSetting('cron_secret_key');
+$hmacKey = (is_array($cronRow) && !empty($cronRow['key'])) ? (string)$cronRow['key'] : '';
+if ($hmacKey === '') {
+    $hmacKey = 'ks_oauth_hmac_' . bin2hex(random_bytes(16));
+    AdminCore::saveSetting('cron_secret_key', ['key' => $hmacKey], 'system');
+}
 
 if (($_GET['action'] ?? '') === 'connect') {
     if (empty($_SESSION['ks_admin_user']) || !in_array($_SESSION['ks_admin_user']['role'] ?? '', ['superadmin', 'comercial'], true)) {
@@ -24,9 +35,17 @@ if (($_GET['action'] ?? '') === 'connect') {
     }
 
     $fromTab = ($_GET['from'] ?? '') === 'analytics' ? 'analytics' : 'growth';
-    $state = bin2hex(random_bytes(16));
-    $_SESSION['ks_gads_oauth_state'] = $state;
-    $_SESSION['ks_gads_oauth_from'] = $fromTab;
+    $originHost = AdminCore::safeHost();
+    $statePayload = json_encode([
+        'ts' => time(),
+        'nonce' => bin2hex(random_bytes(8)),
+        'from' => $fromTab,
+        'host' => $originHost,
+        'actor' => (string)($_SESSION['ks_admin_user']['username'] ?? 'keystone_admin'),
+    ]);
+    $b64 = rtrim(strtr(base64_encode((string)$statePayload), '+/', '-_'), '=');
+    $sig = hash_hmac('sha256', $b64, $hmacKey);
+    $signedState = $b64 . '.' . $sig;
 
     $scopes = [
         'https://www.googleapis.com/auth/webmasters',
@@ -38,32 +57,48 @@ if (($_GET['action'] ?? '') === 'connect') {
 
     $authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
         'client_id' => $clientId,
-        'redirect_uri' => $redirectUri,
+        'redirect_uri' => $registeredRedirectUri,
         'response_type' => 'code',
         'scope' => implode(' ', $scopes),
         'access_type' => 'offline',
         'include_granted_scopes' => 'true',
         'prompt' => 'consent',
-        'state' => $state,
+        'state' => $signedState,
     ]);
     header('Location: ' . $authUrl);
     exit;
 }
 
-if (isset($_GET['code'])) {
-    if (empty($_SESSION['ks_admin_user']) || !in_array($_SESSION['ks_admin_user']['role'] ?? '', ['superadmin', 'comercial'], true)) {
-        header('Location: /admin/?gads_error=session_expired');
-        exit;
-    }
-    $expectedState = (string)($_SESSION['ks_gads_oauth_state'] ?? '');
-    $fromTab = (string)($_SESSION['ks_gads_oauth_from'] ?? 'growth');
-    $incomingState = (string)($_GET['state'] ?? '');
-    unset($_SESSION['ks_gads_oauth_state'], $_SESSION['ks_gads_oauth_from']);
+if (isset($_GET['error'])) {
+    header('Location: https://keystoneadvisors.cl/admin/?gads_error=' . rawurlencode((string)$_GET['error']));
+    exit;
+}
 
-    if ($expectedState === '' || !hash_equals($expectedState, $incomingState)) {
-        header('Location: /admin/?gads_error=csrf_state_mismatch');
+if (isset($_GET['code'])) {
+    $incomingState = trim((string)($_GET['state'] ?? ''));
+    $parts = explode('.', $incomingState, 2);
+    if (count($parts) !== 2) {
+        header('Location: https://keystoneadvisors.cl/admin/?gads_error=invalid_state');
         exit;
     }
+    [$b64, $sig] = $parts;
+    $expectedSig = hash_hmac('sha256', $b64, $hmacKey);
+    if (!hash_equals($expectedSig, $sig)) {
+        header('Location: https://keystoneadvisors.cl/admin/?gads_error=csrf_state_mismatch');
+        exit;
+    }
+
+    $decodedState = json_decode((string)base64_decode(strtr($b64, '-_', '+/')), true);
+    if (!is_array($decodedState) || abs(time() - (int)($decodedState['ts'] ?? 0)) > 900) {
+        header('Location: https://keystoneadvisors.cl/admin/?gads_error=state_expired');
+        exit;
+    }
+
+    $fromTab = ($decodedState['from'] ?? '') === 'analytics' ? 'analytics' : 'growth';
+    $actor = (string)($decodedState['actor'] ?? 'keystone_admin');
+    $targetHost = in_array($decodedState['host'] ?? '', ['dev.keystoneadvisors.cl', 'qa.keystoneadvisors.cl', 'keystoneadvisors.cl'], true)
+        ? (string)$decodedState['host']
+        : 'keystoneadvisors.cl';
 
     $ch = curl_init('https://oauth2.googleapis.com/token');
     curl_setopt($ch, CURLOPT_POST, true);
@@ -71,7 +106,7 @@ if (isset($_GET['code'])) {
         'code' => trim((string)$_GET['code']),
         'client_id' => $clientId,
         'client_secret' => $clientSecret,
-        'redirect_uri' => $redirectUri,
+        'redirect_uri' => $registeredRedirectUri,
         'grant_type' => 'authorization_code',
     ]));
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -100,20 +135,17 @@ if (isset($_GET['code'])) {
             $cfg['google_ads_account_email'] = (string)$uJson['email'];
         }
 
-        AdminCore::saveSetting('notification_settings', $cfg, $_SESSION['ks_admin_user']['username']);
-        AdminCore::logAudit($_SESSION['ks_admin_user']['username'], 'GOOGLE_GSC_ADS_OAUTH_OK', $cfg['google_ads_account_email'] ?? '', 'OAuth Search Console + Ads conectado');
+        AdminCore::saveSetting('notification_settings', $cfg, $actor);
+        AdminCore::logAudit($actor, 'GOOGLE_GSC_ADS_OAUTH_OK', $cfg['google_ads_account_email'] ?? '', 'OAuth Search Console + Ads conectado');
 
-        if ($fromTab === 'analytics') {
-            header('Location: /admin/?gsc_connected=1');
-        } else {
-            header('Location: /admin/?gads_connected=1');
-        }
+        $flag = $fromTab === 'analytics' ? 'gsc_connected=1' : 'gads_connected=1';
+        header("Location: https://{$targetHost}/admin/?{$flag}");
         exit;
     }
 
-    header('Location: /admin/?gads_error=token_exchange_failed');
+    header("Location: https://{$targetHost}/admin/?gads_error=token_exchange_failed");
     exit;
 }
 
-header('Location: /admin/');
+header('Location: https://keystoneadvisors.cl/admin/');
 exit;
