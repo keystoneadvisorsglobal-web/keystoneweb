@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import KeystoneLivingBrandV2 from "@/components/v2/KeystoneLivingBrandV2";
 import KeystonePartnersMarqueeV2 from "@/components/v2/KeystonePartnersMarqueeV2";
+import { emitKeystoneEvent } from "@/components/v2/KeystoneTelemetryAndConsent";
 import {
   CYBER_THEMES_V2,
   type CyberThemeId,
@@ -254,6 +255,10 @@ export default function SeoServiceLandingV2({
       if (!res.ok || !data.success) {
         setBecError(data.error || "No fue posible analizar el dominio.");
       } else {
+        emitKeystoneEvent("bec_scan_open", {
+          card_id: "ds-bec",
+          card_title: `Escáner BEC (${data.domain})`,
+        });
         setBecResult({
           domain: data.domain,
           score: data.score,
@@ -337,6 +342,10 @@ export default function SeoServiceLandingV2({
         setCardError(data.error || "No se pudo enviar. Intenta nuevamente.");
       } else {
         setSubmittedCards((prev) => ({ ...prev, [cardId]: cleanEmail }));
+        emitKeystoneEvent("lead_submit", {
+          card_id: cardId,
+          card_title: cardTitle,
+        });
         setExpandedCardId(null);
         setEmailInput("");
       }
@@ -1048,6 +1057,10 @@ export default function SeoServiceLandingV2({
                           }
                           setExpandedCardId(id);
                           setCardError(null);
+                          emitKeystoneEvent("card_expand", {
+                            card_id: id,
+                            card_title: spec.title,
+                          });
                         }}
                         style={{
                           fontFamily: "var(--font-jakarta), sans-serif",

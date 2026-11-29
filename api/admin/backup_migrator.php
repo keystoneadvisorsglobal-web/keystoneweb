@@ -76,7 +76,7 @@ if ($method === 'GET') {
                 $tables[] = $r['name'];
             }
             $counts = [];
-            foreach (['leads', 'bec_scans', 'dmarc_domains', 'watched_domains', 'deepshield_orders'] as $tb) {
+            foreach (['leads', 'bec_scans', 'dmarc_domains', 'watched_domains', 'deepshield_orders', 'site_events'] as $tb) {
                 if (in_array($tb, $tables, true)) {
                     $counts[$tb] = (int)$ro->querySingle("SELECT COUNT(*) FROM \"{$tb}\"");
                 }
@@ -186,13 +186,55 @@ if ($method === 'POST') {
             }
         }
 
+        // 4. Importar Telemetría histórica de navegación (SOL-0281 -> SOL-0410) con IP anonimizada
+        $importedEvents = 0;
+        if (in_array('site_events', $tables, true)) {
+            $qE = $ro->query("SELECT * FROM site_events ORDER BY id DESC LIMIT 2000");
+            $chkE = $db->prepare("SELECT COUNT(*) FROM site_events WHERE session_id = ? AND event_name = ? AND created_at = ?");
+            $insE = $db->prepare("
+                INSERT INTO site_events (
+                    session_id, event_name, page_path, card_id, card_title, cta_label,
+                    duration_seconds, referrer_host, device_type, country, ip_hash, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            while ($row = $qE->fetchArray(SQLITE3_ASSOC)) {
+                $sid = trim((string)($row['session_id'] ?? '')) ?: ('leg_' . ($row['id'] ?? rand(1000, 9999)));
+                $evName = trim((string)($row['event_name'] ?? 'page_view'));
+                $cAt = (string)($row['created_at'] ?? date('Y-m-d H:i:s'));
+                $chkE->execute([$sid, $evName, $cAt]);
+                if ((int)$chkE->fetchColumn() > 0) continue;
+
+                $pPath = trim((string)($row['page_url'] ?? ($row['section'] ?? '/'))) ?: '/';
+                $rawRef = trim((string)($row['referrer'] ?? ''));
+                $rHost = $rawRef !== '' ? strtolower((string)(parse_url($rawRef, PHP_URL_HOST) ?? '')) : '';
+                $ipHash = !empty($row['ip_address']) ? AdminCore::anonymizeIp((string)$row['ip_address']) : '';
+
+                $insE->execute([
+                    $sid,
+                    $evName,
+                    substr($pPath, 0, 120),
+                    substr((string)($row['product_id'] ?? ''), 0, 40),
+                    substr((string)($row['product_name'] ?? ''), 0, 100),
+                    substr((string)($row['cta_text'] ?? ($row['cta_type'] ?? '')), 0, 100),
+                    (int)($row['duration_seconds'] ?? 0),
+                    substr($rHost, 0, 100),
+                    (string)($row['device'] ?? 'Escritorio'),
+                    (string)($row['country'] ?? 'CL'),
+                    $ipHash,
+                    $cAt,
+                ]);
+                $importedEvents++;
+            }
+        }
+
         $ro->close();
-        AdminCore::logAudit($currentUser['username'], 'LEGACY_DB_IMPORT', basename($legacyDbPath), "Leads:{$importedLeads} · Scans:{$importedScans} · Dom:{$importedDomains}");
+        AdminCore::logAudit($currentUser['username'], 'LEGACY_DB_IMPORT', basename($legacyDbPath), "Leads:{$importedLeads} · Scans:{$importedScans} · Dom:{$importedDomains} · Events:{$importedEvents}");
         AdminCore::jsonOk([
             'imported_leads' => $importedLeads,
             'imported_scans' => $importedScans,
             'imported_domains' => $importedDomains,
-            'message' => "Sincronización histórica completada (modo lectura segura): {$importedLeads} leads, {$importedScans} escaneos BEC y {$importedDomains} dominios incorporados.",
+            'imported_events' => $importedEvents,
+            'message' => "Sincronización histórica completada (modo lectura segura): {$importedLeads} leads, {$importedScans} escaneos BEC, {$importedDomains} dominios y {$importedEvents} eventos de telemetría incorporados.",
         ]);
     }
 
