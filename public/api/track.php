@@ -183,8 +183,29 @@ if (!empty($_GET['c'])) {
     $allowedDest = ['trust', 'shield/portal', 'salesforce-fsc', 'ciberseguridad-bec', 'keyhub-saas', 'desarrollo-offshore'];
     if (!empty($_GET['p']) && in_array($_GET['p'], $allowedDest, true)) {
         $dest .= $_GET['p'] . '/';
+        if ($_GET['p'] === 'trust' && !empty($_GET['d'])) {
+            $cleanDom = preg_replace('/[^a-zA-Z0-9\.\-]/', '', substr((string)$_GET['d'], 0, 120));
+            if ($cleanDom !== '') {
+                $dest .= '?domain=' . rawurlencode($cleanDom);
+            }
+        }
     }
     header('Location: ' . $dest, true, 302);
+    exit;
+}
+
+if (!empty($_GET['optout'])) {
+    $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$_GET['optout']);
+    if ($tok !== '') {
+        $st = $db->prepare("SELECT lead_id FROM outbound_dispatches WHERE track_token = ? LIMIT 1");
+        $st->execute([$tok]);
+        $lid = (int)($st->fetchColumn() ?: 0);
+        if ($lid > 0) {
+            $db->prepare("UPDATE micro_leads SET cadence_status = 'PAUSED', notes = COALESCE(notes, '') || ' · [Opt-out solicitado]', updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$lid]);
+        }
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    echo "<!doctype html><html lang='es'><body style='font-family:Arial,sans-serif;background:#080B11;color:#F8FAFC;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='max-width:440px;padding:28px;border:1px solid #1E293B;border-radius:14px;text-align:center;'><h2 style='font-size:17px;margin:0 0 8px;'>Preferencia registrada</h2><p style='font-size:13px;color:#94A3B8;margin:0;'>Hemos detenido los recordatorios automáticos para su correo corporativo.</p></div></body></html>";
     exit;
 }
 

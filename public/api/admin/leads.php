@@ -44,6 +44,22 @@ if ($method === 'GET') {
             m.ip_address,
             m.created_at,
             m.updated_at,
+            COALESCE(m.cadence_status, 'IDLE') AS cadence_status,
+            COALESCE(m.cadence_step, 0) AS cadence_step,
+            m.next_touch_at,
+            m.last_touch_at,
+            (
+                SELECT CASE
+                    WHEN o.replied_at IS NOT NULL THEN 'REPLIED'
+                    WHEN o.clicked_at IS NOT NULL THEN 'CLICKED'
+                    WHEN o.opened_at IS NOT NULL THEN 'OPENED'
+                    ELSE o.status
+                END
+                FROM outbound_dispatches o
+                WHERE o.lead_id = m.id
+                ORDER BY o.id DESC
+                LIMIT 1
+            ) AS last_dispatch_status,
             (
                 SELECT b.score
                 FROM bec_scans b

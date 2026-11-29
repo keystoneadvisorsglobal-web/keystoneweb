@@ -237,6 +237,24 @@ if (function_exists('imap_open')) {
     }
 }
 
+// =========================================================================
+// TAREA 4: SECUENCIA AUTOMÁTICA B2B DE 3 TOQUES CON GOTEO DIARIO & AUTO-STOP (SOL-0418)
+// =========================================================================
+require_once __DIR__ . '/_cadence_lib.php';
+$cadenceSent = 0;
+$cadenceStopped = KeystoneCadenceLib::syncRepliesAndAutoStop($db);
+$cadCfg = KeystoneCadenceLib::getConfig();
+if (!empty($cadCfg['autopilot_enabled'])) {
+    $tz = new DateTimeZone('America/Santiago');
+    $nowCl = new DateTime('now', $tz);
+    $dow = (int)$nowCl->format('N'); // 1=Lun .. 7=Dom
+    $hour = (int)$nowCl->format('G');
+    if ($dow >= 1 && $dow <= 5 && $hour >= 9 && $hour <= 17) {
+        $batchOut = KeystoneCadenceLib::processScheduledBatch($db, 0, 'cron_autopilot');
+        $cadenceSent = (int)($batchOut['sent'] ?? 0);
+    }
+}
+
 $elapsed = round(microtime(true) - $startedAt, 2);
 $summary = [
     'executed_at' => date('Y-m-d H:i:s'),
@@ -248,6 +266,8 @@ $summary = [
     'rua_ingested' => $ruaProcessed,
     'rua_spoof_alerts' => $ruaSpoofAlerts,
     'rua_mailbox_status' => $ruaMailboxStatus,
+    'cadence_sent' => $cadenceSent,
+    'cadence_replies_autostopped' => $cadenceStopped,
 ];
 
 AdminCore::saveSetting('last_cron_run', $summary, $actor);
