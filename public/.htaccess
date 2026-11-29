@@ -60,9 +60,10 @@ ServerSignature Off
   RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|wpscan|nuclei|acunetix|dirbuster|havij|zmeu|masscan|nessus|openvas|gobuster|ffuf|nmap) [NC]
   RewriteRule ^ - [F,L]
 
-  # 3b. Consolidación Canónica SEO (SOL-0415): unificar www.keystoneadvisors.cl -> https://keystoneadvisors.cl (excepto badge SVG embebido)
+  # 3b. Consolidación Canónica SEO (SOL-0415 / SOL-0417): unificar www.keystoneadvisors.cl -> https://keystoneadvisors.cl
+  # Excepciones técnicas: badge SVG embebido externo y callback OAuth registrado en Google Cloud (/admin/oauth_google.php)
   RewriteCond %{HTTP_HOST} ^www\.keystoneadvisors\.cl$ [NC]
-  RewriteCond %{REQUEST_URI} !^/api/trust/badge\.php [NC]
+  RewriteCond %{REQUEST_URI} !^/(api/trust/badge\.php|admin/oauth_google\.php) [NC]
   RewriteRule ^ https://keystoneadvisors.cl%{REQUEST_URI} [R=301,L]
 
   # 4. Bloquear acceso HTTP a carpetas internas de código/datos, librerías, ocultos, residuos macOS y clases PHP internas (_*.php / *Service.php)
@@ -82,7 +83,14 @@ ServerSignature Off
   # 5b. Coexistencia segura en Producción: respetar subplataformas autónomas vivas en Hostinger
   RewriteRule ^(keyhub|gateway|parcelas|paulina)(/|$) - [L,NC]
 
-  # 6. Neutralizar sondeos residuales a WordPress legacy y redirigir alias históricos / versiones previas
+  # 6. Redirecciones Semánticas 1-a-1 de URLs Históricas Indexadas en Google Search Console (SOL-0417)
+  RewriteRule ^wp-content/uploads/.+workforce-innovation-playbook.*\.pdf$ /keyhub-saas/ [R=301,L,NC]
+  RewriteRule ^(privacidad\.html|privacy-policy/?|terms-conditions/?|protege-tus-datos-un-derecho-fundamental-en-la-era-digital/?)$ /trust/ [R=301,L,NC]
+  RewriteRule ^(salesforce-starter(-suite)?|salesforce-quick-starter|agentforce-de-salesforce-potencia-tu-fuerza-de-trabajo-con-inteligencia-artificial)/?$ /salesforce-fsc/ [R=301,L,NC]
+  RewriteRule ^(5-claves-para-gestionar-un-equipo-de-ti-offshore-y-maximizar-tu-roi|como-migrar-sistemas-heredados-hacia-tecnologias-modernas|5-estrategias-clave-para-una-mejor-escalabilidad-en-sistemas-modernos|tu-factura-cloud-sigue-creciendo)/?$ /desarrollo-offshore/ [R=301,L,NC]
+  RewriteRule ^la-ia-redefiniendo-la-innovacion-en-la-fuerza-laboral-y-el-futuro-del-trabajo/?$ /keyhub-saas/ [R=301,L,NC]
+
+  # 6b. Neutralizar sondeos residuales a WordPress legacy y redirigir alias históricos / versiones previas
   RewriteRule ^(wp-login|wp-admin|wp-content|wp-includes|xmlrpc\.php) / [R=301,L,NC]
   RewriteRule ^admin\.php$ /admin/ [R=301,L,NC]
   RewriteRule ^admin/index\.php$ /admin/ [R=301,L,NC]
