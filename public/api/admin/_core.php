@@ -1311,13 +1311,20 @@ class AdminCore {
     // =========================================================================
     // UTILIDADES HTTP, AUTH & ESCANEO DNS BEC
     // =========================================================================
+    private static ?array $cachedJsonBody = null;
+
     public static function readJsonBody(): array {
+        if (self::$cachedJsonBody !== null) {
+            return self::$cachedJsonBody;
+        }
         $raw = file_get_contents('php://input');
         if (!$raw) {
+            self::$cachedJsonBody = [];
             return [];
         }
         $decoded = json_decode($raw, true);
-        return is_array($decoded) ? $decoded : [];
+        self::$cachedJsonBody = is_array($decoded) ? $decoded : [];
+        return self::$cachedJsonBody;
     }
 
     public static function jsonOk(array $payload = []): void {
@@ -1354,8 +1361,9 @@ class AdminCore {
 
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         if ($checkCsrf && in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
-            $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? '');
-            if (empty($headerToken) || !hash_equals($_SESSION['csrf_token'] ?? '', $headerToken)) {
+            $jsonBody = self::readJsonBody();
+            $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($jsonBody['csrf_token'] ?? ($_POST['csrf_token'] ?? ''));
+            if (empty($headerToken) || !hash_equals($_SESSION['csrf_token'] ?? '', (string)$headerToken)) {
                 self::jsonError('Token de seguridad CSRF inválido. Recargue la consola.', 403);
             }
         }
