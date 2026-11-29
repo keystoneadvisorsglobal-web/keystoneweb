@@ -802,12 +802,15 @@ class AdminCore {
             if (is_readable($legacyDbFile)) {
                 try {
                     $legacyPdo = new PDO('sqlite:' . $legacyDbFile);
-                    $sRows = $legacyPdo->query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key LIKE 'smtp_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+                    $sRows = $legacyPdo->query("SELECT setting_key, setting_value FROM app_settings")->fetchAll(PDO::FETCH_KEY_PAIR);
                     foreach (['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from', 'smtp_name'] as $k) {
                         if (!empty($sRows[$k])) {
                             $defaultNotif[$k] = ($k === 'smtp_port') ? (int)$sRows[$k] : $sRows[$k];
                         }
                     }
+                    if (!empty($sRows['dmarc_imap_host'])) $defaultNotif['dmarc_rua_host'] = $sRows['dmarc_imap_host'];
+                    if (!empty($sRows['dmarc_imap_user'])) $defaultNotif['dmarc_rua_user'] = $sRows['dmarc_imap_user'];
+                    if (!empty($sRows['dmarc_imap_pass'])) $defaultNotif['dmarc_rua_pass'] = $sRows['dmarc_imap_pass'];
                 } catch (Exception $e) {
                     // ignore
                 }
