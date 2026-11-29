@@ -11,6 +11,7 @@
 require_once dirname(__DIR__) . '/admin/_core.php';
 
 AdminCore::sendHeaders();
+AdminCore::checkRateLimit('erp_webhook_auth', 30, 300);
 $db = AdminCore::db();
 
 // Extraer API Key del Tenant desde cabeceras HTTP
@@ -21,7 +22,7 @@ if ($providedKey === '' && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
     }
 }
 
-if ($providedKey === '') {
+if ($providedKey === '' || strlen($providedKey) > 96) {
     AdminCore::jsonError('Cabecera X-DeepShield-Key requerida para integración ERP.', 401);
 }
 
@@ -29,7 +30,8 @@ $tStmt = $db->prepare("SELECT * FROM deepshield_tenants WHERE client_api_key = ?
 $tStmt->execute([$providedKey]);
 $ten = $tStmt->fetch();
 
-if (!$ten) {
+if (!$ten || !hash_equals((string)$ten['client_api_key'], $providedKey)) {
+    AdminCore::logAudit('erp_webhook', 'ERP_AUTH_FAIL', substr($providedKey, 0, 10) . '...', 'Credencial X-DeepShield-Key rechazada');
     AdminCore::jsonError('Credencial X-DeepShield-Key inválida.', 401);
 }
 if (($ten['status'] ?? '') !== 'ACTIVE') {

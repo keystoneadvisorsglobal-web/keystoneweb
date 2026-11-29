@@ -45,8 +45,10 @@ if (!$isCli) {
         $u = AdminCore::requireAuth(['superadmin', 'secops']);
         $actor = $u['username'];
     } else {
+        AdminCore::checkRateLimit('cron_http_key', 10, 900);
         $provided = trim((string)($_GET['key'] ?? ''));
-        if (!hash_equals($cronSecret, $provided)) {
+        if ($provided === '' || !hash_equals($cronSecret, $provided)) {
+            AdminCore::logAudit('external_cron', 'CRON_AUTH_FAIL', 'cron_daemon', 'Clave HTTP de Cron rechazada');
             AdminCore::jsonError('Clave de ejecución Cron no autorizada.', 403);
         }
     }
