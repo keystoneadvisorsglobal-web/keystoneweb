@@ -53,8 +53,8 @@ ServerSignature Off
   RewriteRule \.(sqlite|sqlite3|db|log|env|bak|ini|sql|sh|md|tar|gz|zip)$ - [F,L,NC]
   RewriteRule ^(package(-lock)?\.json|tsconfig\.json|tailwind\.config\.ts|next\.config\.mjs|postcss\.config\.mjs|deploy-dev\.sh)$ - [F,L,NC]
 
-  # 5. Coexistencia segura en Producción: respetar subplataformas autónomas vivas (/keyhub/ y /gateway/)
-  RewriteRule ^(keyhub|gateway)(/|$) - [L,NC]
+  # 5. Coexistencia segura en Producción: respetar subplataformas y subdominios autónomos vivos en Hostinger
+  RewriteRule ^(keyhub|gateway|parcelas|paulina|dev|qa)(/|$) - [L,NC]
 
   # 6. Neutralizar sondeos residuales a WordPress legacy y redirigir alias históricos / versiones previas
   RewriteRule ^(wp-login|wp-admin|wp-content|wp-includes|xmlrpc\.php) / [R=301,L,NC]
