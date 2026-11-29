@@ -30,6 +30,10 @@ if ($method === 'GET') {
                 'user' => $_SESSION['ks_admin_user'],
                 'csrf_token' => $_SESSION['csrf_token'],
                 'google_sso_enabled' => $ssoEnabled,
+                'console_version' => AdminCore::CONSOLE_VERSION,
+                'console_sol' => AdminCore::CONSOLE_SOL_REF,
+                'console_release_date' => AdminCore::CONSOLE_RELEASE_DATE,
+                'env_tier' => AdminCore::detectEnvTier(),
             ]);
         }
 
@@ -38,6 +42,10 @@ if ($method === 'GET') {
             'pending_2fa' => !empty($_SESSION['ks_pending_2fa_uid']),
             'csrf_token' => $_SESSION['csrf_token'],
             'google_sso_enabled' => $ssoEnabled,
+            'console_version' => AdminCore::CONSOLE_VERSION,
+            'console_sol' => AdminCore::CONSOLE_SOL_REF,
+            'console_release_date' => AdminCore::CONSOLE_RELEASE_DATE,
+            'env_tier' => AdminCore::detectEnvTier(),
         ]);
     }
 

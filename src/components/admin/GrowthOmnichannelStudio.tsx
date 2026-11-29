@@ -19,6 +19,7 @@ import {
   UserCheck,
   TrendingUp,
 } from "lucide-react";
+import EmailCadenceStudio from "@/components/admin/EmailCadenceStudio";
 
 interface GoogleAdsStatus {
   customer_id: string;
@@ -185,8 +186,8 @@ export default function GrowthOmnichannelStudio({
   onRefreshGlobalData,
 }: Props) {
   const [subTab, setSubTab] = useState<
-    "studio" | "outbound" | "imap" | "attribution"
-  >("studio");
+    "cadence" | "studio" | "outbound" | "imap" | "attribution"
+  >("cadence");
   const [loading, setLoading] = useState(true);
 
   const [imapMailbox, setImapMailbox] = useState("contacto@keystoneadvisors.cl");
@@ -757,6 +758,12 @@ export default function GrowthOmnichannelStudio({
       <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
         {[
           {
+            id: "cadence",
+            label: "Secuencia 3 Toques & HTML",
+            icon: Send,
+            badge: uncontactedCount,
+          },
+          {
             id: "studio",
             label: "Google Ads Search & Estudio IA",
             icon: Sparkles,
@@ -766,7 +773,7 @@ export default function GrowthOmnichannelStudio({
             id: "outbound",
             label: "Prospección B2B & Caballo de Troya DNS",
             icon: Radar,
-            badge: uncontactedCount,
+            badge: prospects.length,
           },
           {
             id: "imap",
@@ -789,7 +796,12 @@ export default function GrowthOmnichannelStudio({
               type="button"
               onClick={() =>
                 setSubTab(
-                  t.id as "studio" | "outbound" | "imap" | "attribution"
+                  t.id as
+                    | "cadence"
+                    | "studio"
+                    | "outbound"
+                    | "imap"
+                    | "attribution"
                 )
               }
               className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
@@ -813,6 +825,18 @@ export default function GrowthOmnichannelStudio({
           );
         })}
       </div>
+
+      {/* SUB-TAB 0: MOTOR DE SECUENCIA DE 3 TOQUES + VISOR/EDITOR HTML (SOL-0418) */}
+      {subTab === "cadence" && (
+        <EmailCadenceStudio
+          csrfToken={csrfToken}
+          notify={notify}
+          onRefreshGlobalData={() => {
+            fetchGrowthState();
+            onRefreshGlobalData?.();
+          }}
+        />
+      )}
 
       {/* SUB-TAB 1: GOOGLE ADS SEARCH & ESTUDIO MULTICANAL IA */}
       {subTab === "studio" && (

@@ -11,6 +11,10 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILE
 }
 
 class AdminCore {
+    public const CONSOLE_VERSION = '4.6.0';
+    public const CONSOLE_SOL_REF = 'SOL-0418';
+    public const CONSOLE_RELEASE_DATE = '2026-11-29';
+
     private static ?PDO $pdo = null;
 
     public static function sendHeaders(): void {
@@ -234,6 +238,10 @@ class AdminCore {
             'utm_medium' => "TEXT DEFAULT ''",
             'utm_campaign' => "TEXT DEFAULT ''",
             'offline_conv_synced_at' => "DATETIME",
+            'cadence_status' => "TEXT DEFAULT 'IDLE'",
+            'cadence_step' => "INTEGER DEFAULT 0",
+            'next_touch_at' => "DATETIME",
+            'last_touch_at' => "DATETIME",
         ] as $cName => $cDef) {
             if (!in_array($cName, $leadCols, true)) {
                 $db->exec("ALTER TABLE micro_leads ADD COLUMN {$cName} {$cDef}");
@@ -700,7 +708,7 @@ class AdminCore {
             ]);
         }
 
-        // 17. Despachos Outbound B2B con Telemetría de Apertura y Clic (SOL-0342)
+        // 17. Despachos Outbound B2B con Telemetría de Apertura, Clic, HTML Auditado y Toque de Secuencia (SOL-0342 / SOL-0418)
         $db->exec("CREATE TABLE IF NOT EXISTS outbound_dispatches (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             campaign_id INTEGER DEFAULT 0,
@@ -710,10 +718,26 @@ class AdminCore {
             subject TEXT NOT NULL,
             track_token TEXT UNIQUE NOT NULL,
             status TEXT DEFAULT 'SENT',
+            touch_step INTEGER DEFAULT 1,
+            sender_email TEXT DEFAULT 'contacto@keystoneadvisors.cl',
+            rendered_html TEXT DEFAULT '',
             opened_at DATETIME,
             clicked_at DATETIME,
+            replied_at DATETIME,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
+
+        $outCols = array_column($db->query("PRAGMA table_info(outbound_dispatches)")->fetchAll(), 'name');
+        foreach ([
+            'touch_step' => "INTEGER DEFAULT 1",
+            'sender_email' => "TEXT DEFAULT 'contacto@keystoneadvisors.cl'",
+            'rendered_html' => "TEXT DEFAULT ''",
+            'replied_at' => "DATETIME",
+        ] as $cName => $cDef) {
+            if (!in_array($cName, $outCols, true)) {
+                $db->exec("ALTER TABLE outbound_dispatches ADD COLUMN {$cName} {$cDef}");
+            }
+        }
 
         // Seed inicial de Tenant Demo Corporativo SOLO en DEV/QA (estrictamente prohibido en PROD — SOL-0409)
         if (self::detectEnvTier() !== 'PROD' && (int)$db->query("SELECT COUNT(*) FROM deepshield_tenants")->fetchColumn() === 0) {
@@ -1020,7 +1044,7 @@ class AdminCore {
                 'Date: ' . date('r'),
                 'MIME-Version: 1.0',
                 "Content-Type: multipart/mixed; boundary=\"{$boundary}\"",
-                'X-Mailer: Keystone-Console-v4.5',
+                'X-Mailer: Keystone-Console-v' . self::CONSOLE_VERSION,
             ];
             $safeFn = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $pdfFilename);
             $bodyMime = "--{$boundary}\r\n"
@@ -1044,7 +1068,7 @@ class AdminCore {
                 'MIME-Version: 1.0',
                 'Content-Type: text/html; charset=UTF-8',
                 'Content-Transfer-Encoding: 8bit',
-                'X-Mailer: Keystone-Console-v4.5',
+                'X-Mailer: Keystone-Console-v' . self::CONSOLE_VERSION,
             ];
             $mime = implode("\r\n", $headers) . "\r\n\r\n" . $htmlBody . "\r\n.";
         }
