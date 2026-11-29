@@ -7,6 +7,56 @@ import { ShieldCheck } from "lucide-react";
 
 const CONSENT_KEY = "ks_privacy_consent_v1";
 const SESSION_KEY = "ks_telemetry_sid_v2";
+const ATTRIB_KEY = "ks_attrib_v2";
+
+export interface StoredMarketingAttribution {
+  gclid?: string;
+  li_fat_id?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  ts?: number;
+}
+
+export function captureMarketingAttributionFromUrl(): StoredMarketingAttribution {
+  if (typeof window === "undefined") return {};
+  if (!isTelemetryAllowed()) return {};
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const gclid = params.get("gclid") || "";
+    const li_fat_id = params.get("li_fat_id") || "";
+    const utm_source = params.get("utm_source") || (gclid ? "google_ads" : li_fat_id ? "linkedin_ads" : "");
+    const utm_medium = params.get("utm_medium") || (gclid || li_fat_id ? "cpc" : "");
+    const utm_campaign = params.get("utm_campaign") || "";
+
+    const rawPrev = window.localStorage.getItem(ATTRIB_KEY);
+    let prev: StoredMarketingAttribution = rawPrev ? JSON.parse(rawPrev) : {};
+    // Expiración 90 días (ventana estándar Google Ads B2B)
+    if (prev.ts && Date.now() - prev.ts > 90 * 86400 * 1000) {
+      prev = {};
+    }
+
+    const merged: StoredMarketingAttribution = {
+      gclid: gclid || prev.gclid || "",
+      li_fat_id: li_fat_id || prev.li_fat_id || "",
+      utm_source: utm_source || prev.utm_source || "",
+      utm_medium: utm_medium || prev.utm_medium || "",
+      utm_campaign: utm_campaign || prev.utm_campaign || "",
+      ts: gclid || li_fat_id || utm_source ? Date.now() : prev.ts || Date.now(),
+    };
+
+    if (merged.gclid || merged.li_fat_id || merged.utm_source) {
+      window.localStorage.setItem(ATTRIB_KEY, JSON.stringify(merged));
+    }
+    return merged;
+  } catch {
+    return {};
+  }
+}
+
+export function getStoredMarketingAttribution(): StoredMarketingAttribution {
+  return captureMarketingAttributionFromUrl();
+}
 
 export interface KeystoneTelemetryPayload {
   chapter_label?: string;
@@ -63,15 +113,16 @@ export function emitKeystoneEvent(
   if (window.location.pathname.startsWith("/admin")) return;
   if (!isTelemetryAllowed()) return;
 
+  const attrib = captureMarketingAttributionFromUrl();
   const params = new URLSearchParams(window.location.search);
   const payload = {
     session_id: getOrCreateSessionId(),
     event,
     page_path: window.location.pathname || "/",
     referrer: document.referrer || "",
-    utm_source: params.get("utm_source") || "",
-    utm_medium: params.get("utm_medium") || "",
-    utm_campaign: params.get("utm_campaign") || "",
+    utm_source: params.get("utm_source") || attrib.utm_source || "",
+    utm_medium: params.get("utm_medium") || attrib.utm_medium || "",
+    utm_campaign: params.get("utm_campaign") || attrib.utm_campaign || "",
     ...extra,
   };
 
@@ -220,6 +271,9 @@ export default function KeystoneTelemetryAndConsent() {
   const handleConsentChoice = (choice: "accepted" | "essential") => {
     try {
       window.localStorage.setItem(CONSENT_KEY, choice);
+      if (choice === "essential") {
+        window.localStorage.removeItem(ATTRIB_KEY);
+      }
     } catch {
       // ignore
     }

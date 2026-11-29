@@ -110,7 +110,9 @@ $ruaMailboxStatus = 'SKIPPED';
 if (function_exists('imap_open')) {
     $ruaUser = !empty($cfg['dmarc_rua_user']) ? trim((string)$cfg['dmarc_rua_user']) : trim((string)($cfg['smtp_user'] ?? ''));
     $ruaPass = !empty($cfg['dmarc_rua_pass']) ? (string)$cfg['dmarc_rua_pass'] : (string)($cfg['smtp_pass'] ?? '');
-    $imapHost = str_replace('smtp.', 'imap.', (string)($cfg['smtp_host'] ?? 'imap.titan.email'));
+    $imapHost = !empty($cfg['dmarc_rua_host'])
+        ? trim((string)$cfg['dmarc_rua_host'])
+        : str_replace('smtp.', 'imap.', (string)($cfg['smtp_host'] ?? 'imap.titan.email'));
 
     if ($ruaUser !== '' && $ruaPass !== '') {
         $mbox = @imap_open("{{$imapHost}:993/imap/ssl}INBOX", $ruaUser, $ruaPass, OP_READONLY, 1);

@@ -38,13 +38,13 @@ import {
   Landmark,
   Kanban,
   FileDown,
-  Inbox,
   Megaphone,
   QrCode,
   BookOpen,
   BarChart3,
 } from "lucide-react";
 import TelemetryAnalyticsPanel from "@/components/admin/TelemetryAnalyticsPanel";
+import GrowthOmnichannelStudio from "@/components/admin/GrowthOmnichannelStudio";
 import {
   SPATIAL_THEMES,
   type SpatialThemeId,
@@ -91,6 +91,17 @@ interface MicroLeadRow {
   service_name: string | null;
   price_info: string | null;
   scan_summary: string | null;
+  contact_name?: string;
+  company?: string;
+  role_title?: string;
+  phone?: string;
+  country?: string;
+  lead_origin?: string;
+  gclid?: string;
+  li_fat_id?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
   status: string;
   priority: string;
   assigned_to: string;
@@ -122,6 +133,10 @@ interface BecScanRow {
 
 interface ExecutiveKpis {
   total_leads: number;
+  inbound_leads?: number;
+  outbound_prospects?: number;
+  outbound_uncontacted?: number;
+  paid_ads_leads?: number;
   new_leads: number;
   active_pipeline: number;
   won_leads: number;
@@ -251,18 +266,6 @@ interface RedTeamAssetRow {
   created_at: string;
 }
 
-interface OutboundDispatchRow {
-  id: number;
-  campaign_id: number;
-  recipient_email: string;
-  recipient_name: string;
-  subject: string;
-  status: string;
-  opened_at: string | null;
-  clicked_at: string | null;
-  created_at: string;
-}
-
 interface TrustZeroControl {
   category: string;
   name: string;
@@ -325,29 +328,6 @@ interface DeepShieldTenantRow {
   status: string;
 }
 
-interface EmailReplyRow {
-  id: number;
-  sender_name: string;
-  sender_email: string;
-  subject: string;
-  snippet: string;
-  linked_lead_ref: string;
-  received_at: string;
-}
-
-interface GrowthCampaignRow {
-  id: number;
-  campaign_name: string;
-  channel: string;
-  pillar_focus: string;
-  target_audience: string;
-  ai_copy_headline: string;
-  ai_copy_body: string;
-  status: string;
-  published_url?: string;
-  created_at: string;
-}
-
 interface NotificationSettingsState {
   smtp_enabled: boolean;
   smtp_host: string;
@@ -359,6 +339,7 @@ interface NotificationSettingsState {
   smtp_name: string;
   sales_alert_email: string;
   send_prospect_autoresponder: boolean;
+  dmarc_rua_host?: string;
   dmarc_rua_user?: string;
   dmarc_rua_pass?: string;
   has_rua_pass?: boolean;
@@ -376,6 +357,21 @@ interface NotificationSettingsState {
   linkedin_access_token?: string;
   has_linkedin_token?: boolean;
   linkedin_org_urn?: string;
+  google_ads_customer_id?: string;
+  google_ads_login_customer_id?: string;
+  google_ads_developer_token?: string;
+  has_gads_dev_token?: boolean;
+  has_gads_refresh_token?: boolean;
+  google_ads_client_id?: string;
+  google_ads_client_secret?: string;
+  has_gads_secret?: boolean;
+  groq_api_key?: string;
+  has_groq_key?: boolean;
+  google_ai_api_key?: string;
+  has_google_ai_key?: boolean;
+  cf_account_id?: string;
+  cf_ai_token?: string;
+  has_cf_token?: boolean;
 }
 
 const LEAD_STATUS_META: Record<
@@ -451,6 +447,10 @@ export default function AdminConsoleClient() {
   >("scanner");
   const [globalQuery, setGlobalQuery] = useState<string>("");
   const [pipelineTab, setPipelineTab] = useState<"leads" | "scans">("leads");
+  const [originFilter, setOriginFilter] = useState<
+    "ALL" | "INBOUND_WEB" | "OUTBOUND_PROSPECT" | "OUTBOUND_UNCONTACTED"
+  >("ALL");
+  const [ruaTesting, setRuaTesting] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -480,15 +480,6 @@ export default function AdminConsoleClient() {
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [keyhubProjects, setKeyhubProjects] = useState<KeyHubProject[]>([]);
   const [dsTenants, setDsTenants] = useState<DeepShieldTenantRow[]>([]);
-  const [emailReplies, setEmailReplies] = useState<EmailReplyRow[]>([]);
-  const [imapMailbox, setImapMailbox] = useState<string>(
-    "contacto@keystoneadvisors.cl"
-  );
-  const [imapHostLabel, setImapHostLabel] = useState<string>(
-    "imap.titan.email:993/SSL"
-  );
-  const [growthCampaigns, setGrowthCampaigns] = useState<GrowthCampaignRow[]>([]);
-  const [imapSyncing, setImapSyncing] = useState<boolean>(false);
 
   // Tenant & QR States
   const [tenCompany, setTenCompany] = useState<string>("");
@@ -552,13 +543,6 @@ export default function AdminConsoleClient() {
   } | null>(null);
   const [cronRunning, setCronRunning] = useState<boolean>(false);
 
-  const [outboundDispatches, setOutboundDispatches] = useState<
-    OutboundDispatchRow[]
-  >([]);
-  const [outboundToEmail, setOutboundToEmail] = useState<string>("");
-  const [outboundToName, setOutboundToName] = useState<string>("");
-  const [outboundCampId, setOutboundCampId] = useState<number>(0);
-
   const [erpModalTenant, setErpModalTenant] =
     useState<DeepShieldTenantRow | null>(null);
   const [backupMeta, setBackupMeta] = useState<{
@@ -576,12 +560,6 @@ export default function AdminConsoleClient() {
     qr_base64?: string | null;
     message?: string;
   } | null>(null);
-
-  // Growth Campaign Form
-  const [grName, setGrName] = useState<string>("");
-  const [grPillar, setGrPillar] = useState<string>("Digital Core");
-  const [grAudience, setGrAudience] = useState<string>("CIOs, CTOs y CFOs Banca/Retail");
-  const [grBusy, setGrBusy] = useState<boolean>(false);
 
   // Marquee New Item
   const [mqName, setMqName] = useState<string>("");
@@ -742,7 +720,7 @@ export default function AdminConsoleClient() {
   const loadAllConsoleData = useCallback(async (role?: AdminRole) => {
     setRefreshing(true);
     try {
-      const [leadsRes, catRes, secRes, khRes, grRes] = await Promise.all([
+      const [leadsRes, catRes, secRes, khRes] = await Promise.all([
         fetch("/api/admin/leads.php", { credentials: "include" }).then((r) =>
           r.ok ? r.json() : null
         ),
@@ -753,9 +731,6 @@ export default function AdminConsoleClient() {
           r.ok ? r.json() : null
         ),
         fetch("/api/admin/keyhub_bridge.php", { credentials: "include" }).then(
-          (r) => (r.ok ? r.json() : null)
-        ),
-        fetch("/api/admin/growth_inbox.php", { credentials: "include" }).then(
           (r) => (r.ok ? r.json() : null)
         ),
       ]);
@@ -813,17 +788,6 @@ export default function AdminConsoleClient() {
         }
         setDsTenants(secRes.tenants || []);
         if (secRes.last_cron_run) setLastCronRun(secRes.last_cron_run);
-      }
-
-      if (grRes?.success) {
-        setEmailReplies(grRes.replies || []);
-        setGrowthCampaigns(grRes.growth_campaigns || []);
-        setOutboundDispatches(grRes.outbound_dispatches || []);
-        if (grRes.growth_campaigns?.length > 0) {
-          setOutboundCampId((prev) => prev || grRes.growth_campaigns[0].id);
-        }
-        if (grRes.imap_mailbox) setImapMailbox(grRes.imap_mailbox);
-        if (grRes.imap_host) setImapHostLabel(grRes.imap_host);
       }
 
       if (khRes?.success && Array.isArray(khRes.projects)) {
@@ -1395,10 +1359,23 @@ export default function AdminConsoleClient() {
   const filteredLeads = useMemo(() => {
     const q = globalQuery.toLowerCase().trim();
     return leads.filter((l) => {
+      const orig = (l.lead_origin || "INBOUND_WEB").toUpperCase();
+      if (originFilter === "INBOUND_WEB" && orig !== "INBOUND_WEB") return false;
+      if (originFilter === "OUTBOUND_PROSPECT" && orig !== "OUTBOUND_PROSPECT")
+        return false;
+      if (
+        originFilter === "OUTBOUND_UNCONTACTED" &&
+        (orig !== "OUTBOUND_PROSPECT" || l.status !== "NUEVO")
+      )
+        return false;
       if (statusFilter !== "ALL" && l.status !== statusFilter) return false;
       if (!q) return true;
       return (
         l.email.toLowerCase().includes(q) ||
+        (l.contact_name || "").toLowerCase().includes(q) ||
+        (l.company || "").toLowerCase().includes(q) ||
+        (l.role_title || "").toLowerCase().includes(q) ||
+        (l.country || "").toLowerCase().includes(q) ||
         (l.domain || "").toLowerCase().includes(q) ||
         (l.service_name || "").toLowerCase().includes(q) ||
         (l.pillar || "").toLowerCase().includes(q) ||
@@ -1406,7 +1383,7 @@ export default function AdminConsoleClient() {
         l.order_ref.toLowerCase().includes(q)
       );
     });
-  }, [leads, globalQuery, statusFilter]);
+  }, [leads, globalQuery, statusFilter, originFilter]);
 
   const filteredScans = useMemo(() => {
     const q = globalQuery.toLowerCase().trim();
@@ -1430,7 +1407,7 @@ export default function AdminConsoleClient() {
       >
         <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-white/60">
           <Loader2 className="w-4 h-4 animate-spin text-violet-300" />
-          <span>Inicializando Keystone Command Console v4.1</span>
+          <span>Inicializando Keystone Command Console v4.5</span>
         </div>
       </div>
     );
@@ -1481,7 +1458,7 @@ export default function AdminConsoleClient() {
               style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
               className="text-2xl font-bold text-white mt-1.5 tracking-tight"
             >
-              Command Console v4.1
+              Command Console v4.5
             </h1>
             <p className="text-xs text-white/55 mt-1.5">
               Gobierno B2B, Puente KeyHub, Estudio Espacial y Suite DeepShield
@@ -1732,7 +1709,7 @@ export default function AdminConsoleClient() {
                 >
                   Keystone
                 </div>
-                <div className="text-[11px] text-white/45">Console v4.1</div>
+                <div className="text-[11px] text-white/45">Console v4.5</div>
               </div>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-emerald-400/10 border border-emerald-400/25 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
@@ -2187,6 +2164,67 @@ export default function AdminConsoleClient() {
 
               {pipelineTab === "leads" && (
                 <>
+                  {/* Selector de Origen: Inbound Web/Ads vs Cartera Prospección B2B (213) */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      {
+                        id: "ALL",
+                        label: `Todo el Universo (${leads.length})`,
+                      },
+                      {
+                        id: "INBOUND_WEB",
+                        label: `Inbound Web & Ads (${
+                          kpis.inbound_leads ??
+                          leads.filter(
+                            (x) =>
+                              (x.lead_origin || "INBOUND_WEB") === "INBOUND_WEB"
+                          ).length
+                        })`,
+                      },
+                      {
+                        id: "OUTBOUND_PROSPECT",
+                        label: `Cartera Prospección B2B (${
+                          kpis.outbound_prospects ??
+                          leads.filter(
+                            (x) => x.lead_origin === "OUTBOUND_PROSPECT"
+                          ).length
+                        })`,
+                      },
+                      {
+                        id: "OUTBOUND_UNCONTACTED",
+                        label: `Por Contactar (${
+                          kpis.outbound_uncontacted ??
+                          leads.filter(
+                            (x) =>
+                              x.lead_origin === "OUTBOUND_PROSPECT" &&
+                              x.status === "NUEVO"
+                          ).length
+                        })`,
+                      },
+                    ].map((of) => (
+                      <button
+                        key={of.id}
+                        type="button"
+                        onClick={() =>
+                          setOriginFilter(
+                            of.id as
+                              | "ALL"
+                              | "INBOUND_WEB"
+                              | "OUTBOUND_PROSPECT"
+                              | "OUTBOUND_UNCONTACTED"
+                          )
+                        }
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                          originFilter === of.id
+                            ? "bg-sky-400 text-[#0A0E15] border-sky-300"
+                            : "bg-white/[0.04] text-white/70 border-white/10 hover:text-white"
+                        }`}
+                      >
+                        {of.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-1.5">
                     {["ALL", ...Object.keys(LEAD_STATUS_META)].map((stKey) => {
                       const active = statusFilter === stKey;
@@ -2254,15 +2292,48 @@ export default function AdminConsoleClient() {
                                     </div>
                                   </td>
                                   <td className="py-3.5 px-4">
-                                    <div className="font-semibold text-white">
+                                    {row.contact_name ? (
+                                      <div className="font-bold text-white">
+                                        {row.contact_name}
+                                        {row.role_title && (
+                                          <span className="text-white/50 font-normal ml-1.5 text-[11px]">
+                                            · {row.role_title}
+                                          </span>
+                                        )}
+                                      </div>
+                                    ) : null}
+                                    <div
+                                      className={`${
+                                        row.contact_name
+                                          ? "text-[11px] text-sky-200/90"
+                                          : "font-semibold text-white"
+                                      }`}
+                                    >
                                       {row.email}
                                     </div>
-                                    {row.domain && (
-                                      <div className="text-[11px] text-white/45 flex items-center gap-1 mt-0.5">
-                                        <Building2 className="w-3 h-3" />
-                                        <span>{row.domain}</span>
-                                      </div>
-                                    )}
+                                    <div className="text-[11px] text-white/50 flex flex-wrap items-center gap-1.5 mt-0.5">
+                                      <Building2 className="w-3 h-3 shrink-0" />
+                                      <span>{row.company || row.domain}</span>
+                                      {row.country && (
+                                        <span className="px-1.5 py-0.2 rounded bg-white/10 text-[9.5px] text-white/70">
+                                          {row.country}
+                                        </span>
+                                      )}
+                                      {row.lead_origin === "OUTBOUND_PROSPECT" ? (
+                                        <span className="px-1.5 py-0.2 rounded bg-violet-500/20 text-[9.5px] font-bold text-violet-300">
+                                          DIRECTORIO B2B
+                                        </span>
+                                      ) : (
+                                        <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-[9.5px] font-bold text-emerald-300">
+                                          INBOUND
+                                        </span>
+                                      )}
+                                      {row.gclid && (
+                                        <span className="px-1.5 py-0.2 rounded bg-sky-500/25 text-[9.5px] font-mono text-sky-200">
+                                          Google Ads GCLID
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
                                   <td className="py-3.5 px-4">
                                     {row.pillar && (
@@ -4979,400 +5050,27 @@ export default function AdminConsoleClient() {
           )}
 
           {/* =================================================================
-              MODULE GROWTH & BANDEJA ENTRADA IMAP
+              MODULE GROWTH, GOOGLE ADS SEARCH STUDIO, CARTERA 213 & IMAP
           ================================================================== */}
           {activeNav === "growth" && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-violet-300">
-                    Seguimiento Comercial Bidireccional · Posicionamiento Ejecutivo
-                  </div>
-                  <h1
-                    style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
-                    className="text-2xl font-bold text-white mt-1"
-                  >
-                    Bandeja IMAP & Growth LinkedIn IA
-                  </h1>
-                  <p className="text-xs text-white/50 mt-1 flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span>
-                      Casilla enlazada:{" "}
-                      <strong className="text-white font-mono">
-                        {imapMailbox}
-                      </strong>{" "}
-                      ({imapHostLabel})
-                    </span>
-                  </p>
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-violet-300">
+                  Google Ads Search (RSA + API REST v18 + Editor CSV) · LinkedIn Dual · Caballo de Troya DNS · Titan IMAP
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {emailReplies.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            "¿Limpiar el historial local de respuestas sincronizadas? (No borra correos en su servidor Titan Mail)."
-                          )
-                        ) {
-                          return;
-                        }
-                        try {
-                          const d = await apiPost(
-                            "/api/admin/growth_inbox.php",
-                            {
-                              action: "clear_imap_replies",
-                            }
-                          );
-                          notify(d.message);
-                          loadAllConsoleData(currentUser.role);
-                        } catch (err) {
-                          notify(
-                            err instanceof Error
-                              ? err.message
-                              : "Error limpiando bandeja"
-                          );
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/35 text-xs font-semibold text-white/75 hover:text-rose-200 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Limpiar Bandeja</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={imapSyncing}
-                    onClick={async () => {
-                      setImapSyncing(true);
-                      try {
-                        const d = await apiPost("/api/admin/growth_inbox.php", {
-                          action: "sync_imap",
-                        });
-                        notify(d.message);
-                        loadAllConsoleData(currentUser.role);
-                      } catch (err) {
-                        notify(
-                          err instanceof Error
-                            ? err.message
-                            : "Error sincronizando IMAP"
-                        );
-                      } finally {
-                        setImapSyncing(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-300 hover:bg-white text-[#0A0E15] text-xs font-bold uppercase tracking-wider transition-colors"
-                  >
-                    {imapSyncing ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Inbox className="w-3.5 h-3.5" />
-                    )}
-                    <span>Sincronizar Casilla IMAP</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* IMAP REPLIES */}
-              <div className="rounded-2xl bg-[#0D121C] border border-white/[0.08] p-5 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-[0.12em] text-sky-300">
-                  Respuestas Entrantes de Prospectos & Clientes ({emailReplies.length})
-                </div>
-
-                {emailReplies.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-white/45">
-                    Pulse &ldquo;Sincronizar Casilla IMAP&rdquo; para leer respuestas recientes en Titan Mail y vincularlas con leads activos.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-white/[0.06] text-xs">
-                    {emailReplies.map((rep) => (
-                      <div
-                        key={rep.id}
-                        className="py-3 flex flex-wrap items-start justify-between gap-3"
-                      >
-                        <div className="space-y-1 max-w-3xl">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-white">
-                              {rep.sender_name || rep.sender_email}
-                            </span>
-                            <span className="text-white/45">
-                              &lt;{rep.sender_email}&gt;
-                            </span>
-                            {rep.linked_lead_ref && (
-                              <span className="px-2 py-0.5 rounded bg-sky-400/15 text-sky-300 font-mono text-[10px] font-bold">
-                                {rep.linked_lead_ref}
-                              </span>
-                            )}
-                          </div>
-                          <div className="font-semibold text-white/90">
-                            {rep.subject}
-                          </div>
-                          <p className="text-white/55 text-[11px]">
-                            {rep.snippet}
-                          </p>
-                        </div>
-                        <span className="text-[11px] font-mono text-white/40">
-                          {rep.received_at}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* GROWTH & LINKEDIN IA */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setGrBusy(true);
-                    try {
-                      const d = await apiPost("/api/admin/growth_inbox.php", {
-                        action: "create_growth_campaign",
-                        campaign_name: grName,
-                        pillar_focus: grPillar,
-                        target_audience: grAudience,
-                      });
-                      setGrName("");
-                      notify(d.message);
-                      loadAllConsoleData(currentUser.role);
-                    } catch (err) {
-                      notify(
-                        err instanceof Error
-                          ? err.message
-                          : "Error generando pieza"
-                      );
-                    } finally {
-                      setGrBusy(false);
-                    }
-                  }}
-                  className="rounded-2xl bg-[#0D121C] border border-white/[0.08] p-5 space-y-3.5"
+                <h1
+                  style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
+                  className="text-2xl font-bold text-white mt-1"
                 >
-                  <div className="text-xs font-bold uppercase tracking-[0.12em] text-violet-300">
-                    Generador de Contenido Ejecutivo LinkedIn IA
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={grName}
-                    onChange={(e) => setGrName(e.target.value)}
-                    placeholder="Tema / Iniciativa (ej: Q4 Banca FSC)"
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
-                  />
-                  <select
-                    value={grPillar}
-                    onChange={(e) => setGrPillar(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/12 text-xs text-white"
-                  >
-                    <option value="Digital Core">
-                      Digital Core (Squads Híbridos & FSC)
-                    </option>
-                    <option value="DeepShield">
-                      DeepShield (Anti-BEC & Clonación Voz)
-                    </option>
-                    <option value="KeyHub">
-                      KeyHub (Gobierno Ingeniería & 97% Tokens)
-                    </option>
-                  </select>
-                  <input
-                    type="text"
-                    value={grAudience}
-                    onChange={(e) => setGrAudience(e.target.value)}
-                    placeholder="Audiencia objetivo"
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
-                  />
-                  <button
-                    type="submit"
-                    disabled={grBusy}
-                    style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
-                    className="w-full py-2.5 rounded-xl bg-violet-300 hover:bg-white text-[#0A0E15] text-xs font-bold uppercase tracking-wider transition-colors"
-                  >
-                    {grBusy ? "Redactando..." : "Generar Pieza Ejecutiva"}
-                  </button>
-                </form>
-
-                <div className="lg:col-span-2 rounded-2xl bg-[#0D121C] border border-white/[0.08] p-5 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-[0.12em] text-white/80">
-                    Piezas & Campañas B2B Listas para Publicación
-                  </div>
-
-                  {growthCampaigns.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-white/45">
-                      Genere su primera publicación técnica ejecutiva en el panel izquierdo.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {growthCampaigns.map((g) => (
-                        <div
-                          key={g.id}
-                          className="p-4 rounded-xl bg-[#080B11] border border-white/10 space-y-2 text-xs"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <span className="font-bold text-white">
-                                {g.campaign_name}
-                              </span>
-                              <span className="text-violet-300 ml-2 text-[11px]">
-                                · {g.pillar_focus}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  const d = await apiPost(
-                                    "/api/admin/growth_inbox.php",
-                                    {
-                                      action: "publish_linkedin",
-                                      id: g.id,
-                                    }
-                                  );
-                                  notify(d.message);
-                                  loadAllConsoleData(currentUser.role);
-                                } catch (err) {
-                                  notify(
-                                    err instanceof Error
-                                      ? err.message
-                                      : "Error publicando"
-                                  );
-                                }
-                              }}
-                              className="px-3 py-1 rounded-lg bg-violet-400/20 hover:bg-violet-300 text-violet-200 hover:text-[#0A0E15] text-[11px] font-bold transition-colors"
-                            >
-                              {g.status === "PUBLISHED"
-                                ? "Publicado en LinkedIn"
-                                : "Publicar / Aprobar"}
-                            </button>
-                          </div>
-                          <div className="font-semibold text-sky-200">
-                            {g.ai_copy_headline}
-                          </div>
-                          <p className="text-white/65 whitespace-pre-line text-[11px] leading-relaxed">
-                            {g.ai_copy_body}
-                          </p>
-                          {g.published_url && (
-                            <a
-                              href={g.published_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-block text-[11px] text-emerald-300 underline"
-                            >
-                              Ver publicación en vivo en LinkedIn ↗
-                            </a>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                  Suite Omnicanal Growth, Google Ads & Bandeja IMAP
+                </h1>
               </div>
 
-              {/* OUTBOUND B2B CON TRACKING DE APERTURA Y CLIC */}
-              <div className="rounded-2xl bg-[#0D121C] border border-white/[0.08] p-5 space-y-4">
-                <div className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-300">
-                  Despacho Outbound B2B con Telemetría de Apertura & Clic (/api/track.php)
-                </div>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    try {
-                      const d = await apiPost("/api/admin/growth_inbox.php", {
-                        action: "send_outbound_b2b",
-                        campaign_id: outboundCampId,
-                        recipient_email: outboundToEmail,
-                        recipient_name: outboundToName || "Ejecutivo",
-                      });
-                      setOutboundToEmail("");
-                      setOutboundToName("");
-                      notify(d.message);
-                      loadAllConsoleData(currentUser.role);
-                    } catch (err) {
-                      notify(
-                        err instanceof Error
-                          ? err.message
-                          : "Error enviando outbound"
-                      );
-                    }
-                  }}
-                  className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs"
-                >
-                  <select
-                    value={String(outboundCampId)}
-                    onChange={(e) => setOutboundCampId(Number(e.target.value))}
-                    className="px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-white"
-                  >
-                    <option value="0">-- Seleccionar Pieza Growth --</option>
-                    {growthCampaigns.map((gc) => (
-                      <option key={gc.id} value={String(gc.id)}>
-                        {gc.campaign_name} ({gc.pillar_focus})
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={outboundToName}
-                    onChange={(e) => setOutboundToName(e.target.value)}
-                    placeholder="Nombre Ejecutivo (Ej: Carlos Soto)"
-                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-white"
-                  />
-                  <input
-                    type="email"
-                    required
-                    value={outboundToEmail}
-                    onChange={(e) => setOutboundToEmail(e.target.value)}
-                    placeholder="Correo Corporativo Destino"
-                    className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-white"
-                  />
-                  <button
-                    type="submit"
-                    className="py-2 px-4 rounded-xl bg-emerald-300 hover:bg-white text-[#0A0E15] font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Enviar con Tracking</span>
-                  </button>
-                </form>
-
-                {outboundDispatches.length > 0 && (
-                  <div className="divide-y divide-white/[0.06] text-xs max-h-52 overflow-y-auto">
-                    {outboundDispatches.map((od) => (
-                      <div
-                        key={od.id}
-                        className="py-2.5 flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <div>
-                          <span className="font-semibold text-white">
-                            {od.recipient_name}
-                          </span>{" "}
-                          <span className="text-white/50">
-                            &lt;{od.recipient_email}&gt;
-                          </span>{" "}
-                          <span className="text-white/40 text-[11px]">
-                            · {od.subject}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              od.status === "CLICKED"
-                                ? "bg-emerald-400/20 text-emerald-300"
-                                : od.status === "OPENED"
-                                ? "bg-sky-400/20 text-sky-300"
-                                : "bg-white/[0.07] text-white/70"
-                            }`}
-                          >
-                            {od.status}
-                          </span>
-                          <span className="font-mono text-[10px] text-white/35">
-                            {od.clicked_at || od.opened_at || od.created_at}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <GrowthOmnichannelStudio
+                csrfToken={csrfToken}
+                notify={notify}
+                onRefreshGlobalData={() => loadAllConsoleData(currentUser.role)}
+              />
             </div>
           )}
 
@@ -5670,37 +5368,62 @@ export default function AdminConsoleClient() {
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-white/10 space-y-2.5">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
-                          Conector API Oficial LinkedIn (REST v202610) & Casilla DMARC RUA
+                      {/* BLOQUE SEPARADO Y LIMPIO: CASILLA DMARC RUA IMAP SSL + PRUEBA EN VIVO */}
+                      <div className="pt-3 border-t border-white/10 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                            Casilla Forense DMARC RUA (IMAP 993/SSL)
+                          </div>
+                          <button
+                            type="button"
+                            disabled={ruaTesting}
+                            onClick={async () => {
+                              setRuaTesting(true);
+                              try {
+                                const res = await apiPost(
+                                  "/api/admin/notifications.php",
+                                  {
+                                    action: "test_rua_imap",
+                                    dmarc_rua_host:
+                                      notifSettings.dmarc_rua_host ||
+                                      "imap.titan.email",
+                                    dmarc_rua_user:
+                                      notifSettings.dmarc_rua_user || "",
+                                    dmarc_rua_pass:
+                                      notifSettings.dmarc_rua_pass || "",
+                                  }
+                                );
+                                notify(res.message);
+                              } catch (err) {
+                                notify(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Fallo prueba IMAP RUA"
+                                );
+                              } finally {
+                                setRuaTesting(false);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[10.5px] font-bold text-emerald-200"
+                          >
+                            {ruaTesting
+                              ? "Probando IMAP..."
+                              : "Probar Casilla RUA"}
+                          </button>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <input
-                            type="password"
-                            value={notifSettings.linkedin_access_token || ""}
-                            onChange={(e) =>
-                              setNotifSettings({
-                                ...notifSettings,
-                                linkedin_access_token: e.target.value,
-                              })
-                            }
-                            placeholder={
-                              notifSettings.has_linkedin_token
-                                ? "LinkedIn Token configurado (dejar vacío para mantener)"
-                                : "LinkedIn OAuth Access Token"
-                            }
-                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
-                          />
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <input
                             type="text"
-                            value={notifSettings.linkedin_org_urn || ""}
+                            value={
+                              notifSettings.dmarc_rua_host || "imap.titan.email"
+                            }
                             onChange={(e) =>
                               setNotifSettings({
                                 ...notifSettings,
-                                linkedin_org_urn: e.target.value,
+                                dmarc_rua_host: e.target.value,
                               })
                             }
-                            placeholder="Organization URN / ID (Opc.)"
+                            placeholder="Servidor IMAP (ej: imap.titan.email)"
                             className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
                           />
                           <input
@@ -5712,7 +5435,7 @@ export default function AdminConsoleClient() {
                                 dmarc_rua_user: e.target.value,
                               })
                             }
-                            placeholder="Casilla RUA (ej: dmarc-rua@keystoneadvisors.cl)"
+                            placeholder="dmarc-rua@keystoneadvisors.cl"
                             className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
                           />
                           <input
@@ -5726,8 +5449,138 @@ export default function AdminConsoleClient() {
                             }
                             placeholder={
                               notifSettings.has_rua_pass
-                                ? "Clave RUA configurada (vacío mantiene)"
-                                : "Clave IMAP Casilla RUA"
+                                ? "Clave RUA guardada (vacío mantiene)"
+                                : "Nueva Clave IMAP Casilla RUA"
+                            }
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+
+                      {/* BLOQUE CONECTOR GOOGLE ADS API + LINKEDIN + MOTORES IA */}
+                      <div className="pt-3 border-t border-white/10 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                            Google Ads API, LinkedIn REST v202610 & Motores IA
+                          </div>
+                          <a
+                            href="/api/admin/oauth_google_ads.php?action=connect"
+                            className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-[10.5px] font-bold text-sky-200"
+                          >
+                            {notifSettings.has_gads_refresh_token
+                              ? "Google Ads OAuth Conectado (Renovar)"
+                              : "Autorizar Google Ads OAuth"}
+                          </a>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={
+                              notifSettings.google_ads_customer_id ||
+                              "396-771-8344"
+                            }
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                google_ads_customer_id: e.target.value,
+                              })
+                            }
+                            placeholder="Google Ads ID (396-771-8344)"
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white font-mono"
+                          />
+                          <input
+                            type="password"
+                            value={
+                              notifSettings.google_ads_developer_token || ""
+                            }
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                google_ads_developer_token: e.target.value,
+                              })
+                            }
+                            placeholder={
+                              notifSettings.has_gads_dev_token
+                                ? "Developer Token guardado"
+                                : "Google Ads Developer Token (Opc.)"
+                            }
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
+                          />
+                          <input
+                            type="text"
+                            value={
+                              notifSettings.google_ads_login_customer_id || ""
+                            }
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                google_ads_login_customer_id: e.target.value,
+                              })
+                            }
+                            placeholder="MCC Login ID (Opcional)"
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white font-mono"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="password"
+                            value={notifSettings.linkedin_access_token || ""}
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                linkedin_access_token: e.target.value,
+                              })
+                            }
+                            placeholder={
+                              notifSettings.has_linkedin_token
+                                ? "LinkedIn Token configurado (vacío mantiene)"
+                                : "LinkedIn OAuth Access Token"
+                            }
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
+                          />
+                          <input
+                            type="text"
+                            value={notifSettings.linkedin_org_urn || ""}
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                linkedin_org_urn: e.target.value,
+                              })
+                            }
+                            placeholder="LinkedIn Org URN / ID (105863140)"
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
+                          />
+                          <input
+                            type="password"
+                            value={notifSettings.groq_api_key || ""}
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                groq_api_key: e.target.value,
+                              })
+                            }
+                            placeholder={
+                              notifSettings.has_groq_key
+                                ? "Groq API Key activa (vacío mantiene)"
+                                : "Groq Cloud API Key (gsk_...)"
+                            }
+                            className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
+                          />
+                          <input
+                            type="password"
+                            value={notifSettings.cf_ai_token || ""}
+                            onChange={(e) =>
+                              setNotifSettings({
+                                ...notifSettings,
+                                cf_ai_token: e.target.value,
+                              })
+                            }
+                            placeholder={
+                              notifSettings.has_cf_token
+                                ? "Cloudflare FLUX.1 Token activo"
+                                : "Cloudflare Workers AI Token"
                             }
                             className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white"
                           />
