@@ -1,110 +1,192 @@
 <?php
-// Endpoint ligero y asíncrono para telemetría forense y embudo de navegación
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: SAMEORIGIN');
+/**
+ * Keystone Telemetry & Growth Engine — Endpoint Unificado First-Party (SOL-0342 / SOL-0410)
+ * 1) GET (?o= / ?c=): Píxel y redirección segura de campañas outbound B2B.
+ * 2) POST (JSON Beacon): Telemetría de navegación espacial 3D, landings SEO, scroll, tiempo activo y embudo comercial
+ *    bajo Privacidad por Diseño (IP anonimizada SHA-256, sin cookies de terceros, Ley N° 19.628 / 21.719).
+ */
+require_once __DIR__ . '/admin/_core.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'error' => 'Método no permitido']);
-    exit;
-}
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$db = AdminCore::db();
 
-$raw = file_get_contents('php://input');
-$data = json_decode($raw, true);
+// =============================================================================
+// MODO POST: INGESTA DE TELEMETRÍA WEB Y EMBUDO ESPACIAL V2 (navigator.sendBeacon)
+// =============================================================================
+if ($method === 'POST') {
+    AdminCore::sendHeaders();
+    AdminCore::enforceSameOrigin();
+    AdminCore::checkRateLimit('web_telemetry_beacon', 240, 900);
 
-if (!$data) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'error' => 'Payload inválido']);
-    exit;
-}
+    $data = AdminCore::readJsonBody();
+    if (empty($data) || empty($data['event'])) {
+        AdminCore::jsonError('Payload de telemetría vacío.', 400);
+    }
 
-$event = isset($data['event']) ? preg_replace('/[^a-zA-Z0-9_\-\.]/', '', substr(trim($data['event']), 0, 50)) : 'page_view';
-$section = isset($data['section']) ? htmlspecialchars(substr(trim($data['section']), 0, 100)) : null;
-$product_id = isset($data['product_id']) ? htmlspecialchars(substr(trim($data['product_id']), 0, 50)) : null;
-$product_name = isset($data['product_name']) ? htmlspecialchars(substr(trim($data['product_name']), 0, 100)) : null;
-$session_id = isset($data['session_id']) ? preg_replace('/[^a-zA-Z0-9_\-]/', '', substr(trim($data['session_id']), 0, 64)) : null;
-$referrer = isset($data['referrer']) ? htmlspecialchars(substr(trim($data['referrer']), 0, 255)) : null;
-$page_url = isset($data['page_url']) ? htmlspecialchars(substr(trim($data['page_url']), 0, 255)) : $section;
-$page_title = isset($data['page_title']) ? htmlspecialchars(substr(trim($data['page_title']), 0, 150)) : null;
-$cta_type = isset($data['cta_type']) ? htmlspecialchars(substr(trim($data['cta_type']), 0, 50)) : null;
-$cta_text = isset($data['cta_text']) ? htmlspecialchars(substr(trim($data['cta_text']), 0, 100)) : null;
-$duration = isset($data['duration_seconds']) ? (int)$data['duration_seconds'] : null;
+    $pagePath = trim((string)($data['page_path'] ?? '/'));
+    $pagePath = '/' . ltrim(parse_url($pagePath, PHP_URL_PATH) ?: '/', '/');
+    $pagePath = substr(preg_replace('/[^a-zA-Z0-9\/_\-\.]/', '', $pagePath), 0, 120) ?: '/';
 
-$user_agent = isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : 'Unknown';
+    // No registrar actividad interna de la consola administrativa
+    if (strpos($pagePath, '/admin') === 0) {
+        AdminCore::jsonOk(['ignored' => true]);
+    }
 
-// Detección de Dispositivo y SO
-$device = 'Escritorio';
-$ua_lower = strtolower($user_agent);
-if (strpos($ua_lower, 'mobile') !== false || strpos($ua_lower, 'android') !== false || strpos($ua_lower, 'iphone') !== false) {
-    $device = 'Móvil';
-} elseif (strpos($ua_lower, 'ipad') !== false || strpos($ua_lower, 'tablet') !== false) {
-    $device = 'Tablet';
-}
+    $allowedEvents = [
+        'page_view',
+        'chapter_view',
+        'pillar_dissolve',
+        'card_expand',
+        'scroll_depth',
+        'time_spent',
+        'cta_click',
+        'bec_scan_open',
+        'lead_submit',
+    ];
+    $event = preg_replace('/[^a-z0-9_]/', '', strtolower(trim((string)$data['event'])));
+    if (!in_array($event, $allowedEvents, true)) {
+        AdminCore::jsonError('Evento no reconocido.', 422);
+    }
 
-$ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-    $ip = $_SERVER['HTTP_CF_CONNECTING_IP'];
-} elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-    $ip = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0];
-}
-$country = $_SERVER['HTTP_CF_IPCOUNTRY'] ?? 'CL';
+    $sessionId = preg_replace('/[^a-zA-Z0-9_\-]/', '', substr(trim((string)($data['session_id'] ?? '')), 0, 64));
+    if ($sessionId === '') {
+        $sessionId = 'anon_' . substr(AdminCore::anonymizeIp(), 3, 12);
+    }
 
-$leads_dir = __DIR__ . '/../data';
-if (!is_dir($leads_dir)) {
-    @mkdir($leads_dir, 0750, true);
-}
+    $chapterLabel = mb_substr(trim((string)($data['chapter_label'] ?? '')), 0, 80);
+    $cardId = preg_replace('/[^a-zA-Z0-9_\-]/', '', substr(trim((string)($data['card_id'] ?? '')), 0, 40));
+    $cardTitle = mb_substr(trim((string)($data['card_title'] ?? '')), 0, 100);
+    $ctaLabel = mb_substr(trim((string)($data['cta_label'] ?? '')), 0, 100);
+    $scrollPct = max(0, min(100, (int)($data['scroll_pct'] ?? 0)));
+    $durationSec = max(0, min(7200, (int)($data['duration_seconds'] ?? 0)));
 
-$db_file = $leads_dir . '/leads_keystone.sqlite';
+    $rawRef = trim((string)($data['referrer'] ?? ''));
+    $refHost = '';
+    if ($rawRef !== '') {
+        $parsedHost = strtolower((string)(parse_url($rawRef, PHP_URL_HOST) ?? ''));
+        $ownHost = AdminCore::safeHost();
+        if ($parsedHost !== '' && $parsedHost !== $ownHost && strpos($parsedHost, 'keystoneadvisors.cl') === false) {
+            $refHost = substr(preg_replace('/^www\./', '', $parsedHost), 0, 100);
+        }
+    }
 
-try {
-    $db = new PDO('sqlite:' . $db_file);
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $db->exec("PRAGMA journal_mode = WAL;");
+    $utmSource = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', substr(strtolower(trim((string)($data['utm_source'] ?? ''))), 0, 50));
+    $utmMedium = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', substr(strtolower(trim((string)($data['utm_medium'] ?? ''))), 0, 50));
+    $utmCampaign = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', substr(strtolower(trim((string)($data['utm_campaign'] ?? ''))), 0, 80));
 
-    // Esquema robusto de telemetría forense
-    $db->exec("CREATE TABLE IF NOT EXISTS site_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        session_id TEXT,
-        event_name TEXT NOT NULL,
-        section TEXT,
-        product_id TEXT,
-        product_name TEXT,
-        referrer TEXT,
-        user_agent TEXT,
-        ip_address TEXT,
-        country TEXT DEFAULT 'CL',
-        device TEXT DEFAULT 'Escritorio',
-        page_url TEXT,
-        page_title TEXT,
-        cta_type TEXT,
-        cta_text TEXT,
-        duration_seconds INTEGER,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )");
+    // Clasificación Dispositivo vs. Rastreadores SEO & Motores IA (GEO)
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $uaLower = strtolower($ua);
+    $botName = '';
+    $botSignatures = [
+        'googlebot' => 'Googlebot',
+        'bingbot' => 'Bingbot',
+        'gptbot' => 'GPTBot (OpenAI)',
+        'oai-searchbot' => 'SearchGPT (OpenAI)',
+        'chatgpt-user' => 'ChatGPT',
+        'claudebot' => 'ClaudeBot (Anthropic)',
+        'anthropic-ai' => 'Anthropic AI',
+        'perplexitybot' => 'PerplexityBot',
+        'applebot' => 'Applebot',
+        'linkedinbot' => 'LinkedInBot',
+        'facebookexternalhit' => 'Meta Crawler',
+        'twitterbot' => 'X/TwitterBot',
+    ];
+    foreach ($botSignatures as $sig => $label) {
+        if (strpos($uaLower, $sig) !== false) {
+            $botName = $label;
+            break;
+        }
+    }
+    if ($botName === '' && preg_match('/(bot|crawler|spider|slurp|headless)/i', $ua)) {
+        $botName = 'Otro Bot/Crawler';
+    }
 
-    // Migración idempotente en caliente de columnas adicionales si ya existía la tabla previa
-    $cols = $db->query("PRAGMA table_info(site_events)")->fetchAll(PDO::FETCH_ASSOC);
-    $colNames = array_column($cols, 'name');
-    if (!in_array('country', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN country TEXT DEFAULT 'CL'");
-    if (!in_array('device', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN device TEXT DEFAULT 'Escritorio'");
-    if (!in_array('page_url', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN page_url TEXT");
-    if (!in_array('page_title', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN page_title TEXT");
-    if (!in_array('cta_type', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN cta_type TEXT");
-    if (!in_array('cta_text', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN cta_text TEXT");
-    if (!in_array('duration_seconds', $colNames)) $db->exec("ALTER TABLE site_events ADD COLUMN duration_seconds INTEGER");
+    if ($botName !== '') {
+        $deviceType = 'Bot SEO/IA';
+    } elseif (preg_match('/(ipad|tablet)/i', $ua)) {
+        $deviceType = 'Tablet';
+    } elseif (preg_match('/(mobi|android|iphone)/i', $ua)) {
+        $deviceType = 'Móvil';
+    } else {
+        $deviceType = 'Escritorio';
+    }
 
-    $stmt = $db->prepare("INSERT INTO site_events (
-        session_id, event_name, section, product_id, product_name, 
-        referrer, user_agent, ip_address, country, device, page_url, page_title, cta_type, cta_text, duration_seconds
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $country = strtoupper(preg_replace('/[^a-zA-Z]/', '', substr((string)($_SERVER['HTTP_CF_IPCOUNTRY'] ?? ($_SERVER['GEOIP_COUNTRY_CODE'] ?? 'CL')), 0, 3))) ?: 'CL';
+    $ipHash = AdminCore::anonymizeIp();
 
-    $stmt->execute([
-        $session_id, $event, $section, $product_id, $product_name,
-        $referrer, $user_agent, $ip, $country, $device, $page_url, $page_title, $cta_type, $cta_text, $duration
+    $ins = $db->prepare("
+        INSERT INTO site_events (
+            session_id, event_name, page_path, chapter_label, card_id, card_title,
+            cta_label, scroll_pct, duration_seconds, referrer_host, utm_source,
+            utm_medium, utm_campaign, device_type, bot_name, country, ip_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $ins->execute([
+        $sessionId,
+        $event,
+        $pagePath,
+        $chapterLabel,
+        $cardId,
+        $cardTitle,
+        $ctaLabel,
+        $scrollPct,
+        $durationSec,
+        $refHost,
+        $utmSource,
+        $utmMedium,
+        $utmCampaign,
+        $deviceType,
+        $botName,
+        $country,
+        $ipHash,
     ]);
 
-    echo json_encode(['success' => true]);
-} catch (Exception $e) {
-    echo json_encode(['success' => false, 'error' => 'Error interno']);
+    AdminCore::jsonOk(['recorded' => true]);
 }
+
+// =============================================================================
+// MODO GET: PÍXEL DE APERTURA Y REDIRECCIÓN SEGURA OUTBOUND B2B
+// =============================================================================
+if (!empty($_GET['o'])) {
+    $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$_GET['o']);
+    if ($tok !== '') {
+        $stmt = $db->prepare("
+            UPDATE outbound_dispatches
+            SET status = CASE WHEN status = 'SENT' THEN 'OPENED' ELSE status END,
+                opened_at = COALESCE(opened_at, CURRENT_TIMESTAMP)
+            WHERE track_token = ?
+        ");
+        $stmt->execute([$tok]);
+    }
+    header('Content-Type: image/gif');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    echo base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+    exit;
+}
+
+if (!empty($_GET['c'])) {
+    $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$_GET['c']);
+    if ($tok !== '') {
+        $stmt = $db->prepare("
+            UPDATE outbound_dispatches
+            SET status = 'CLICKED',
+                opened_at = COALESCE(opened_at, CURRENT_TIMESTAMP),
+                clicked_at = COALESCE(clicked_at, CURRENT_TIMESTAMP)
+            WHERE track_token = ?
+        ");
+        $stmt->execute([$tok]);
+    }
+    $proto = 'https';
+    $host = AdminCore::safeHost();
+    $dest = "{$proto}://{$host}/";
+    $allowedDest = ['trust', 'shield/portal', 'salesforce-fsc', 'ciberseguridad-bec', 'keyhub-saas', 'desarrollo-offshore'];
+    if (!empty($_GET['p']) && in_array($_GET['p'], $allowedDest, true)) {
+        $dest .= $_GET['p'] . '/';
+    }
+    header('Location: ' . $dest, true, 302);
+    exit;
+}
+
+http_response_code(204);
+exit;
