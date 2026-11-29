@@ -9,6 +9,13 @@
  * 5. Cumplimiento de Controles Normativos (Ley Marco Ciberseguridad / ISO 27001)
  */
 
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+require_once dirname(__DIR__) . '/admin/_core.php';
+
 class TrustZeroTelemetryService {
     private static $cacheDuration = 900; // 15 minutos de caché para evitar sobrecargar DNS
 
@@ -34,9 +41,10 @@ class TrustZeroTelemetryService {
             }
         }
 
-        $cacheDir = __DIR__ . '/../../data/cache';
+        // Almacenar caché fuera de la raíz estática webroot (en *_leads_data/cache — SOL-0414)
+        $cacheDir = AdminCore::getDataDir() . '/cache';
         if (!is_dir($cacheDir)) {
-            @mkdir($cacheDir, 0750, true);
+            @mkdir($cacheDir, 0700, true);
         }
         $cacheFile = $cacheDir . '/trustzero_' . md5($domain) . '.json';
 
