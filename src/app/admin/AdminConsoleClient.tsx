@@ -834,6 +834,9 @@ export default function AdminConsoleClient() {
       if (ssoErr) {
         setLoginError(ssoErr);
       }
+      if (params.get("gsc_connected") === "1") {
+        setActiveNav("analytics");
+      }
     }
 
     fetch("/api/admin/auth.php?action=session", { credentials: "include" })
@@ -1844,7 +1847,9 @@ export default function AdminConsoleClient() {
         </header>
 
         <main className="p-5 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
-          {activeNav === "analytics" && <TelemetryAnalyticsPanel />}
+          {activeNav === "analytics" && (
+            <TelemetryAnalyticsPanel csrfToken={csrfToken} />
+          )}
 
           {/* =================================================================
               MODULE 1: PULSO EJECUTIVO

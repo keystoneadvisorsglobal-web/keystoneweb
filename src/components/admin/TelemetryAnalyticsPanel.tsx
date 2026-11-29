@@ -94,21 +94,99 @@ interface AnalyticsPayload {
   recent_journeys: JourneyRow[];
 }
 
-export default function TelemetryAnalyticsPanel() {
+interface GscAuditPage {
+  path: string;
+  url: string;
+  exists: boolean;
+  title: string;
+  title_len: number;
+  desc_len: number;
+  canonical: string;
+  canonical_ok: boolean;
+  has_h1: boolean;
+  has_jsonld: boolean;
+}
+
+interface GscQueryRow {
+  keys?: string[];
+  clicks?: number;
+  impressions?: number;
+  ctr?: number;
+  position?: number;
+}
+
+interface GscInspectionRow {
+  url: string;
+  verdict: string;
+  coverage_state: string;
+  last_crawl_time: string;
+  google_canonical: string;
+}
+
+interface GscOverviewPayload {
+  connected: boolean;
+  property?: string;
+  account_email?: string;
+  message?: string;
+  connect_url: string;
+  totals?: {
+    clicks: number;
+    impressions: number;
+    ctr_pct: number;
+    avg_position: number;
+  };
+  sitemaps?: Array<{
+    path?: string;
+    lastSubmitted?: string;
+    isPending?: boolean;
+    warnings?: string | number;
+    errors?: string | number;
+  }>;
+  top_queries?: GscQueryRow[];
+  top_pages?: GscQueryRow[];
+  local_audit?: {
+    score: number;
+    has_sitemap: boolean;
+    has_robots: boolean;
+    has_llms_txt: boolean;
+    pages: GscAuditPage[];
+  };
+}
+
+export default function TelemetryAnalyticsPanel({
+  csrfToken = "",
+}: {
+  csrfToken?: string;
+}) {
   const [days, setDays] = useState<number>(30);
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<AnalyticsPayload | null>(null);
+  const [gsc, setGsc] = useState<GscOverviewPayload | null>(null);
+  const [gscBusy, setGscBusy] = useState<boolean>(false);
+  const [gscNotice, setGscNotice] = useState<string | null>(null);
+  const [inspections, setInspections] = useState<GscInspectionRow[]>([]);
 
   const loadAnalytics = useCallback(async (windowDays: number) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/analytics.php?days=${windowDays}`, {
-        credentials: "include",
-      });
+      const [res, gscRes] = await Promise.all([
+        fetch(`/api/admin/analytics.php?days=${windowDays}`, {
+          credentials: "include",
+        }),
+        fetch(`/api/admin/seo_gsc.php?action=overview&days=${windowDays}`, {
+          credentials: "include",
+        }),
+      ]);
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
           setData(json as AnalyticsPayload);
+        }
+      }
+      if (gscRes.ok) {
+        const gJson = await gscRes.json();
+        if (gJson.success) {
+          setGsc(gJson as GscOverviewPayload);
         }
       }
     } catch {
@@ -117,6 +195,56 @@ export default function TelemetryAnalyticsPanel() {
       setLoading(false);
     }
   }, []);
+
+  const handleSubmitSitemapApi = async () => {
+    setGscBusy(true);
+    setGscNotice(null);
+    try {
+      const res = await fetch("/api/admin/seo_gsc.php", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify({ action: "submit_sitemap" }),
+      });
+      const json = await res.json();
+      setGscNotice(json.message || json.error || "Operación ejecutada.");
+      await loadAnalytics(days);
+    } catch {
+      setGscNotice("No fue posible contactar el conector Search Console.");
+    } finally {
+      setGscBusy(false);
+    }
+  };
+
+  const handleInspectCanonicalUrls = async () => {
+    setGscBusy(true);
+    setGscNotice(null);
+    try {
+      const res = await fetch("/api/admin/seo_gsc.php", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify({ action: "inspect_urls" }),
+      });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.inspections)) {
+        setInspections(json.inspections);
+        setGscNotice("Inspección en vivo de las 6 URLs canónicas completada desde Google Index.");
+      } else {
+        setGscNotice(json.error || "Error consultando URL Inspection API.");
+      }
+    } catch {
+      setGscNotice("Error consultando URL Inspection API.");
+    } finally {
+      setGscBusy(false);
+    }
+  };
 
   useEffect(() => {
     loadAnalytics(days);
@@ -578,6 +706,216 @@ export default function TelemetryAnalyticsPanel() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* CONECTOR DIRECTO GOOGLE SEARCH CONSOLE API & AUDITORÍA SEO ON-PAGE (SOL-0415) */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-[#0A1324] to-[#080C15] border border-sky-400/25 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold text-sky-300 mb-1.5">
+              <Globe className="w-3.5 h-3.5" />
+              <span>Google Search Console API v3 + Auditoría Técnica SEO v2</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-bold text-white">
+              Estado de Indexación, Sitemap Canónico & Estadísticas Orgánicas
+            </h2>
+            <p className="text-xs text-white/55 mt-0.5">
+              {gsc?.connected
+                ? `Conectado en vivo a propiedad ${gsc.property} (${gsc.account_email || "OAuth Activo"}).`
+                : gsc?.message ||
+                  "Conecta en 1 clic tu cuenta propietaria de Google Search Console para leer consultas, enviar sitemap.xml e inspeccionar URLs en tiempo real."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={gsc?.connect_url || "/api/admin/oauth_google_ads.php?action=connect&from=analytics"}
+              className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#020617] text-xs font-bold transition-colors"
+            >
+              {gsc?.connected ? "Reconectar OAuth Google" : "Conectar Search Console (OAuth)"}
+            </a>
+            {gsc?.connected && (
+              <>
+                <button
+                  type="button"
+                  disabled={gscBusy}
+                  onClick={handleSubmitSitemapApi}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  Enviar Sitemap v2 a Google
+                </button>
+                <button
+                  type="button"
+                  disabled={gscBusy}
+                  onClick={handleInspectCanonicalUrls}
+                  className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/15 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  Inspeccionar 6 URLs
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {gscNotice && (
+          <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-400/30 text-xs text-sky-200">
+            {gscNotice}
+          </div>
+        )}
+
+        {gsc?.connected && gsc.totals && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+                <div className="text-[11px] text-white/50">Clics Orgánicos ({days}d)</div>
+                <div className="text-xl font-extrabold text-white mt-1">
+                  {gsc.totals.clicks}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+                <div className="text-[11px] text-white/50">Impresiones Google</div>
+                <div className="text-xl font-extrabold text-sky-300 mt-1">
+                  {gsc.totals.impressions}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+                <div className="text-[11px] text-white/50">CTR Promedio</div>
+                <div className="text-xl font-extrabold text-emerald-300 mt-1">
+                  {gsc.totals.ctr_pct}%
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+                <div className="text-[11px] text-white/50">Posición Media</div>
+                <div className="text-xl font-extrabold text-amber-300 mt-1">
+                  #{gsc.totals.avg_position}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white/70 mb-2.5">
+                  Top Consultas en Google Search
+                </h3>
+                {(gsc.top_queries || []).length === 0 ? (
+                  <p className="text-xs text-white/40">Sin consultas registradas en este rango.</p>
+                ) : (
+                  <div className="space-y-1.5 text-xs">
+                    {(gsc.top_queries || []).slice(0, 8).map((q, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-2 py-1 border-b border-white/[0.05]">
+                        <span className="text-white/85 truncate">{q.keys?.[0] || "-"}</span>
+                        <span className="text-white/55 font-mono whitespace-nowrap">
+                          {q.clicks || 0} clics · {q.impressions || 0} imp · #{(q.position || 0).toFixed(1)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white/70 mb-2.5">
+                  Top Páginas en Google Search
+                </h3>
+                {(gsc.top_pages || []).length === 0 ? (
+                  <p className="text-xs text-white/40">Sin páginas con impresiones en este rango.</p>
+                ) : (
+                  <div className="space-y-1.5 text-xs">
+                    {(gsc.top_pages || []).slice(0, 8).map((p, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-2 py-1 border-b border-white/[0.05]">
+                        <span className="text-sky-300 font-mono truncate">
+                          {(p.keys?.[0] || "").replace("https://keystoneadvisors.cl", "") || "/"}
+                        </span>
+                        <span className="text-white/55 font-mono whitespace-nowrap">
+                          {p.clicks || 0} clics · {p.impressions || 0} imp
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {inspections.length > 0 && (
+          <div className="p-4 rounded-xl bg-white/[0.02] border border-emerald-400/25 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+              Resultado URL Inspection API (Índice en Vivo de Google)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+              {inspections.map((ins, i) => (
+                <div key={i} className="p-2.5 rounded-lg bg-black/30 border border-white/10 flex items-center justify-between gap-2">
+                  <span className="font-mono text-white truncate">
+                    {ins.url.replace("https://keystoneadvisors.cl", "") || "/"}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded font-bold text-[10.5px] ${
+                    ins.verdict === "PASS"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-amber-500/20 text-amber-200"
+                  }`}>
+                    {ins.verdict}: {ins.coverage_state}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* AUDITORÍA TÉCNICA LOCAL INSTANTÁNEA (6 URLs CANÓNICAS) */}
+        {gsc?.local_audit && (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-white/80">
+                Salud Técnica On-Page Verificada en Servidor:{" "}
+                <span className="text-emerald-300">{gsc.local_audit.score}/100</span>
+              </span>
+              <span className="text-[11px] text-white/50 font-mono">
+                sitemap.xml: {gsc.local_audit.has_sitemap ? "OK" : "FALTA"} · robots.txt:{" "}
+                {gsc.local_audit.has_robots ? "OK" : "FALTA"} · llms.txt:{" "}
+                {gsc.local_audit.has_llms_txt ? "OK" : "FALTA"}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/10 text-white/45">
+                    <th className="py-1.5 pr-3">URL Canónica</th>
+                    <th className="py-1.5 px-2">Title</th>
+                    <th className="py-1.5 px-2">Canonical</th>
+                    <th className="py-1.5 px-2">H1</th>
+                    <th className="py-1.5 pl-2">JSON-LD</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {gsc.local_audit.pages.map((pg) => (
+                    <tr key={pg.path}>
+                      <td className="py-2 pr-3 font-mono text-sky-300">{pg.path}</td>
+                      <td className="py-2 px-2 text-white/80 truncate max-w-[260px]">
+                        {pg.title} <span className="text-white/40">({pg.title_len}c)</span>
+                      </td>
+                      <td className="py-2 px-2">
+                        <span className={pg.canonical_ok ? "text-emerald-300 font-semibold" : "text-rose-300"}>
+                          {pg.canonical_ok ? "Exacta" : "Revisar"}
+                        </span>
+                      </td>
+                      <td className="py-2 px-2">
+                        <span className={pg.has_h1 ? "text-emerald-300" : "text-rose-300"}>
+                          {pg.has_h1 ? "Sí" : "No"}
+                        </span>
+                      </td>
+                      <td className="py-2 pl-2">
+                        <span className={pg.has_jsonld ? "text-emerald-300" : "text-rose-300"}>
+                          {pg.has_jsonld ? "Activo" : "No"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

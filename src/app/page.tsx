@@ -773,9 +773,12 @@ export default function HomePageV2() {
             </div>
           )}
 
-          {/* CHAPTER 0 (INICIO): SUBTLE EXECUTIVE VALUE HOOK PILL AT BOTTOM OF CENTER STAGE */}
+          {/* CHAPTER 0 (INICIO): SEMANTIC H1 FOR SEARCH CRAWLERS + SUBTLE EXECUTIVE VALUE HOOK PILL */}
           {activeChapterIdx === 0 && !isDissolved && (
             <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-end h-full pb-2 sm:pb-4 text-center">
+              <h1 className="sr-only">
+                Keystone Advisors: Consultoría Senior en Salesforce Financial Services Cloud (FSC), Ciberseguridad Anti-Fraude BEC (DeepShield), Squads de Ingeniería IA y Plataforma KeyHub SaaS
+              </h1>
               <div
                 style={{
                   background:
@@ -1153,6 +1156,32 @@ export default function HomePageV2() {
           <div className="w-full border-t border-sky-400/20 pt-2">
             <KeystonePartnersMarqueeV2 items={siteConfig.partnersMarquee} />
           </div>
+
+          {/* Crawlable Internal Architecture Links for Search Engines & Direct Deep-Dive Navigation (SOL-0415) */}
+          <nav
+            aria-label="Áreas de Especialización Keystone Advisors"
+            className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 pt-0.5 text-[10.5px] font-medium text-slate-400/80"
+          >
+            <Link href="/salesforce-fsc/" className="hover:text-sky-300 transition-colors">
+              Salesforce & Banca FSC
+            </Link>
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <Link href="/ciberseguridad-bec/" className="hover:text-emerald-300 transition-colors">
+              Ciberseguridad Anti-BEC & DMARC
+            </Link>
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <Link href="/keyhub-saas/" className="hover:text-violet-300 transition-colors">
+              KeyHub SaaS & Agentes IA
+            </Link>
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <Link href="/desarrollo-offshore/" className="hover:text-cyan-300 transition-colors">
+              Squads Senior Nearshore
+            </Link>
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <Link href="/trust/" className="hover:text-white transition-colors">
+              Trust Center en Vivo
+            </Link>
+          </nav>
         </div>
       </div>
 

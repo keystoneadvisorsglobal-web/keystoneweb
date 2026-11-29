@@ -1,7 +1,7 @@
 <?php
 /**
- * Keystone Command Console v4.5 — Conector OAuth 2.0 Multi-Ambiente para Google Ads API (SOL-0411)
- * Soporta redirección segura desde Canales & SSO o Bandeja IMAP & Growth con validación anti-CSRF.
+ * Keystone Command Console v4.5 — Conector OAuth 2.0 Unificado para Google Search Console API + Google Ads API (SOL-0411 / SOL-0415)
+ * Reutiliza el Redirect URI autorizado /api/admin/oauth_google_ads.php solicitando scopes webmasters + adwords.
  */
 require_once __DIR__ . '/_core.php';
 
@@ -14,7 +14,7 @@ $clientId = trim((string)($cfg['google_ads_client_id'] ?? ($cfg['google_client_i
 $clientSecret = trim((string)($cfg['google_ads_client_secret'] ?? ($cfg['google_client_secret'] ?? '')));
 
 if (($_GET['action'] ?? '') === 'connect') {
-    if (empty($_SESSION['ks_admin_user']) || ($_SESSION['ks_admin_user']['role'] ?? '') !== 'superadmin') {
+    if (empty($_SESSION['ks_admin_user']) || !in_array($_SESSION['ks_admin_user']['role'] ?? '', ['superadmin', 'comercial'], true)) {
         header('Location: /admin/?gads_error=unauthorized');
         exit;
     }
@@ -23,15 +23,26 @@ if (($_GET['action'] ?? '') === 'connect') {
         exit;
     }
 
+    $fromTab = ($_GET['from'] ?? '') === 'analytics' ? 'analytics' : 'growth';
     $state = bin2hex(random_bytes(16));
     $_SESSION['ks_gads_oauth_state'] = $state;
+    $_SESSION['ks_gads_oauth_from'] = $fromTab;
+
+    $scopes = [
+        'https://www.googleapis.com/auth/webmasters',
+        'https://www.googleapis.com/auth/adwords',
+        'openid',
+        'email',
+        'profile',
+    ];
 
     $authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
         'client_id' => $clientId,
         'redirect_uri' => $redirectUri,
         'response_type' => 'code',
-        'scope' => 'https://www.googleapis.com/auth/adwords openid email profile',
+        'scope' => implode(' ', $scopes),
         'access_type' => 'offline',
+        'include_granted_scopes' => 'true',
         'prompt' => 'consent',
         'state' => $state,
     ]);
@@ -40,13 +51,14 @@ if (($_GET['action'] ?? '') === 'connect') {
 }
 
 if (isset($_GET['code'])) {
-    if (empty($_SESSION['ks_admin_user']) || ($_SESSION['ks_admin_user']['role'] ?? '') !== 'superadmin') {
+    if (empty($_SESSION['ks_admin_user']) || !in_array($_SESSION['ks_admin_user']['role'] ?? '', ['superadmin', 'comercial'], true)) {
         header('Location: /admin/?gads_error=session_expired');
         exit;
     }
     $expectedState = (string)($_SESSION['ks_gads_oauth_state'] ?? '');
+    $fromTab = (string)($_SESSION['ks_gads_oauth_from'] ?? 'growth');
     $incomingState = (string)($_GET['state'] ?? '');
-    unset($_SESSION['ks_gads_oauth_state']);
+    unset($_SESSION['ks_gads_oauth_state'], $_SESSION['ks_gads_oauth_from']);
 
     if ($expectedState === '' || !hash_equals($expectedState, $incomingState)) {
         header('Location: /admin/?gads_error=csrf_state_mismatch');
@@ -75,8 +87,8 @@ if (isset($_GET['code'])) {
             $cfg['google_ads_refresh_token'] = (string)$tok['refresh_token'];
         }
         $cfg['google_ads_token_expires_at'] = time() + (int)($tok['expires_in'] ?? 3600);
+        $cfg['google_oauth_scopes'] = (string)($tok['scope'] ?? '');
 
-        // Obtener correo asociado si viene en userinfo
         $chU = curl_init('https://openidconnect.googleapis.com/v1/userinfo');
         curl_setopt($chU, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $tok['access_token']]);
         curl_setopt($chU, CURLOPT_RETURNTRANSFER, true);
@@ -89,8 +101,13 @@ if (isset($_GET['code'])) {
         }
 
         AdminCore::saveSetting('notification_settings', $cfg, $_SESSION['ks_admin_user']['username']);
-        AdminCore::logAudit($_SESSION['ks_admin_user']['username'], 'GOOGLE_ADS_OAUTH_OK', $cfg['google_ads_customer_id'] ?? '', 'Refresh Token renovado');
-        header('Location: /admin/?gads_connected=1');
+        AdminCore::logAudit($_SESSION['ks_admin_user']['username'], 'GOOGLE_GSC_ADS_OAUTH_OK', $cfg['google_ads_account_email'] ?? '', 'OAuth Search Console + Ads conectado');
+
+        if ($fromTab === 'analytics') {
+            header('Location: /admin/?gsc_connected=1');
+        } else {
+            header('Location: /admin/?gads_connected=1');
+        }
         exit;
     }
 
