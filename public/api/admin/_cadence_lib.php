@@ -155,21 +155,21 @@ HTML;
         if (!is_array($savedMap) || empty($savedMap)) {
             return $defMap;
         }
-        // Si alguna vez se serializó como lista 0..2, re-mapear limpiamente a '1'..'3'
-        if (isset($savedMap[0]) && !isset($savedMap['1']) && !isset($savedMap[1]['subject'])) {
+        // Si en JSON se serializó como lista 0-indexada [0, 1, 2...], mapear exactamente 0->1, 1->2, 2->3
+        if (array_key_exists(0, $savedMap)) {
             $remapped = [];
             foreach ([1, 2, 3] as $i) {
                 if (isset($savedMap[$i - 1]) && is_array($savedMap[$i - 1])) {
-                    $remapped[(string)$i] = $savedMap[$i - 1];
+                    $remapped[$i] = $savedMap[$i - 1];
                 }
             }
             $savedMap = $remapped;
         }
         $out = [];
-        foreach (['1', '2', '3'] as $k) {
-            $base = $defMap[$k] ?? [];
-            $ov = $savedMap[$k] ?? ($savedMap[(int)$k] ?? []);
-            $out[$k] = is_array($ov) ? array_merge($base, $ov) : $base;
+        foreach ([1, 2, 3] as $k) {
+            $base = $defMap[$k] ?? ($defMap[(string)$k] ?? []);
+            $ov = $savedMap[$k] ?? ($savedMap[(string)$k] ?? []);
+            $out[(string)$k] = is_array($ov) ? array_merge($base, $ov) : $base;
         }
         return $out;
     }
