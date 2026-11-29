@@ -7,6 +7,10 @@
  *  - Acta Forense de Reporte DMARC RUA (RFC 7489 / Ley 21.459)
  *  - Dossier de Campaña Red Teaming IA
  */
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 require_once dirname(__DIR__, 2) . '/lib/fpdf/fpdf.php';
 
 class KeystoneExecutivePdf extends FPDF {

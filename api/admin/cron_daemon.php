@@ -159,18 +159,23 @@ if (function_exists('imap_open')) {
                         $rawPart = quoted_printable_decode($rawPart);
                     }
 
+                    $maxXmlBytes = 5 * 1024 * 1024;
+                    if (strlen($rawPart) > $maxXmlBytes) continue;
+
                     $xmlStr = '';
                     if (substr($fname, -3) === '.gz' && function_exists('gzdecode')) {
-                        $xmlStr = (string)@gzdecode($rawPart);
+                        $xmlStr = (string)@gzdecode($rawPart, $maxXmlBytes);
                     } elseif (substr($fname, -4) === '.zip' && class_exists('ZipArchive')) {
                         $tmpZip = tempnam(sys_get_temp_dir(), 'ksrua_');
                         file_put_contents($tmpZip, $rawPart);
                         $zip = new ZipArchive();
                         if ($zip->open($tmpZip) === true) {
-                            for ($z = 0; $z < $zip->numFiles; $z++) {
+                            for ($z = 0; $z < min($zip->numFiles, 10); $z++) {
                                 $zn = (string)$zip->getNameIndex($z);
-                                if (substr(strtolower($zn), -4) === '.xml') {
-                                    $xmlStr = (string)$zip->getFromIndex($z);
+                                $zStat = $zip->statIndex($z);
+                                $uSize = is_array($zStat) ? (int)($zStat['size'] ?? 0) : 0;
+                                if (substr(strtolower($zn), -4) === '.xml' && $uSize <= $maxXmlBytes) {
+                                    $xmlStr = (string)$zip->getFromIndex($z, $maxXmlBytes);
                                     break;
                                 }
                             }
@@ -181,10 +186,8 @@ if (function_exists('imap_open')) {
                         $xmlStr = (string)$rawPart;
                     }
 
-                    if (stripos($xmlStr, '<feedback') === false) continue;
-                    libxml_use_internal_errors(true);
-                    $xml = @simplexml_load_string($xmlStr, 'SimpleXMLElement', LIBXML_NOCDATA);
-                    if (!$xml || !isset($xml->report_metadata) || !isset($xml->policy_published)) continue;
+                    $xml = AdminCore::validateSafeDmarcXmlString($xmlStr);
+                    if (!$xml) continue;
 
                     $repId = (string)($xml->report_metadata->report_id ?? md5($fname . $msgNo));
                     $org = (string)($xml->report_metadata->org_name ?? 'ISP');

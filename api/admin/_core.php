@@ -1,8 +1,14 @@
 <?php
 /**
- * Keystone Command Console v4.1 — Core Database, Auth, RBAC, TOTP 2FA, SMTP & WhatsApp Engine (SOL-0335)
- * Ubicación aislada para Staging: ../../dev_leads_data/spatial_leads.sqlite
+ * Keystone Command Console v4.4 — Core Database, Auth, RBAC, TOTP 2FA, SMTP & WhatsApp Engine (SOL-0335 / SOL-0348 / SOL-0409)
  */
+@ini_set('display_errors', '0');
+@ini_set('log_errors', '1');
+
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 
 class AdminCore {
     private static ?PDO $pdo = null;
@@ -641,9 +647,9 @@ class AdminCore {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
 
-        // Seed inicial de Tenant Demo Corporativo para pruebas inmediatas de /shield/portal
-        if ((int)$db->query("SELECT COUNT(*) FROM deepshield_tenants")->fetchColumn() === 0) {
-            $demoPass = password_hash('Tesoreria2026!', PASSWORD_BCRYPT);
+        // Seed inicial de Tenant Demo Corporativo SOLO en DEV/QA (estrictamente prohibido en PROD — SOL-0409)
+        if (self::detectEnvTier() !== 'PROD' && (int)$db->query("SELECT COUNT(*) FROM deepshield_tenants")->fetchColumn() === 0) {
+            $demoPass = password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT);
             $insT = $db->prepare("INSERT INTO deepshield_tenants (
                 tenant_slug, company_name, rut_dni, threshold_amount, threshold_currency,
                 primary_approver_name, primary_approver_email, primary_approver_phone,
@@ -668,7 +674,7 @@ class AdminCore {
             ]);
         }
 
-        // Bootstrap inicial de usuario superadmin y credenciales SMTP desde ../data/leads_keystone.sqlite (solo lectura)
+        // Bootstrap inicial de usuario superadmin desde ../data/leads_keystone.sqlite (sin claves fijas en código — SOL-0409)
         $countStmt = $db->query("SELECT COUNT(*) FROM admin_users");
         if ((int)$countStmt->fetchColumn() === 0) {
             $seeded = false;
@@ -699,7 +705,8 @@ class AdminCore {
                 }
             }
             if (!$seeded) {
-                $hash = password_hash('Keystone2026!SecOps', PASSWORD_BCRYPT);
+                $randomBootSecret = bin2hex(random_bytes(20));
+                $hash = password_hash($randomBootSecret, PASSWORD_BCRYPT);
                 $ins = $db->prepare("INSERT INTO admin_users (username, email, password_hash, full_name, role, is_active) VALUES (?, ?, ?, ?, ?, 1)");
                 $ins->execute(['keystone_admin', 'rodrigo.diaz@keystoneadvisors.cl', $hash, 'Rodrigo Díaz', 'superadmin']);
             }
@@ -1227,18 +1234,43 @@ class AdminCore {
     }
 
     public static function clientIp(): string {
-        $candidates = [
+        // Anti-IP-Spoofing (SOL-0409): Si REMOTE_ADDR ya es una IP pública enrutable, jamás confiar en X-Forwarded-For enviados por el cliente
+        $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        if ($remote !== '' && filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return $remote;
+        }
+        // Solo si REMOTE_ADDR es un reverse proxy local/interno (ej. 127.0.0.1 / red interna CDN), evaluar cabeceras de proxy
+        $proxyHeaders = [
             $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
             $_SERVER['HTTP_X_REAL_IP'] ?? '',
             isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])[0]) : '',
-            $_SERVER['REMOTE_ADDR'] ?? '',
         ];
-        foreach ($candidates as $cand) {
+        foreach ($proxyHeaders as $cand) {
             if ($cand !== '' && filter_var($cand, FILTER_VALIDATE_IP)) {
                 return $cand;
             }
         }
-        return '0.0.0.0';
+        return ($remote !== '' && filter_var($remote, FILTER_VALIDATE_IP)) ? $remote : '0.0.0.0';
+    }
+
+    public static function validateSafeDmarcXmlString(string $xmlString): ?SimpleXMLElement {
+        // Tope de seguridad 5 MB y rechazo explícito de DOCTYPE / ENTITY contra XXE y XML Billion Laughs (SOL-0409)
+        if ($xmlString === '' || strlen($xmlString) > 5 * 1024 * 1024) {
+            return null;
+        }
+        if (preg_match('/<!\s*(DOCTYPE|ENTITY)\b/i', $xmlString)) {
+            return null;
+        }
+        if (stripos($xmlString, '<feedback') === false) {
+            return null;
+        }
+        libxml_use_internal_errors(true);
+        $flags = LIBXML_NOCDATA | (defined('LIBXML_NONET') ? LIBXML_NONET : 0);
+        $xml = @simplexml_load_string($xmlString, 'SimpleXMLElement', $flags);
+        if (!$xml || !isset($xml->report_metadata) || !isset($xml->policy_published)) {
+            return null;
+        }
+        return $xml;
     }
 
     public static function anonymizeIp(?string $ip = null): string {
