@@ -1,9 +1,14 @@
 User-agent: *
 Allow: /
+Allow: /salesforce-fsc/
+Allow: /ciberseguridad-bec/
+Allow: /keyhub-saas/
+Allow: /desarrollo-offshore/
 Allow: /trust/
 Allow: /llms.txt
 Disallow: /admin/
 Disallow: /api/admin/
+Disallow: /shield/portal/
 Disallow: /shield/verify/
 Disallow: /shield/rt/
 
