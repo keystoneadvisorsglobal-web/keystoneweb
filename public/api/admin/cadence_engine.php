@@ -83,7 +83,7 @@ if ($method === 'POST') {
     if ($action === 'preview_touch') {
         $leadId = (int)($body['lead_id'] ?? 0);
         $touchStep = max(1, min(3, (int)($body['touch_step'] ?? 1)));
-        $overrideCfg = is_array($body['config'] ?? null) ? array_merge(KeystoneCadenceLib::getConfig(), $body['config']) : null;
+        $overrideCfg = is_array($body['config'] ?? null) ? array_replace_recursive(KeystoneCadenceLib::getConfig(), $body['config']) : null;
 
         $lead = null;
         if ($leadId > 0) {
@@ -131,9 +131,9 @@ if ($method === 'POST') {
             'active_style' => in_array($incoming['active_style'] ?? '', ['executive_letter', 'sapphire_briefing'], true)
                 ? (string)$incoming['active_style']
                 : 'executive_letter',
-            'html_wrappers' => array_merge($current['html_wrappers'], is_array($incoming['html_wrappers'] ?? null) ? $incoming['html_wrappers'] : []),
-            'touches' => array_merge($current['touches'], is_array($incoming['touches'] ?? null) ? $incoming['touches'] : []),
-            'cross_sell_touches' => array_merge($current['cross_sell_touches'], is_array($incoming['cross_sell_touches'] ?? null) ? $incoming['cross_sell_touches'] : []),
+            'html_wrappers' => array_replace($current['html_wrappers'], is_array($incoming['html_wrappers'] ?? null) ? $incoming['html_wrappers'] : []),
+            'touches' => array_replace($current['touches'], is_array($incoming['touches'] ?? null) ? $incoming['touches'] : []),
+            'cross_sell_touches' => array_replace($current['cross_sell_touches'], is_array($incoming['cross_sell_touches'] ?? null) ? $incoming['cross_sell_touches'] : []),
             'client_domain_rules' => is_array($incoming['client_domain_rules'] ?? null) ? array_values($incoming['client_domain_rules']) : $current['client_domain_rules'],
         ];
 
@@ -157,7 +157,7 @@ if ($method === 'POST') {
         }
         $leadId = (int)($body['lead_id'] ?? 0);
         $touchStep = max(1, min(3, (int)($body['touch_step'] ?? 1)));
-        $overrideCfg = is_array($body['config'] ?? null) ? array_merge(KeystoneCadenceLib::getConfig(), $body['config']) : null;
+        $overrideCfg = is_array($body['config'] ?? null) ? array_replace_recursive(KeystoneCadenceLib::getConfig(), $body['config']) : null;
 
         $lead = null;
         if ($leadId > 0) {
