@@ -12,6 +12,41 @@ require_once __DIR__ . '/_core.php';
 
 class KeystoneCadenceLib {
     public const SETTING_KEY = 'cadence_engine_config';
+    public const RUNTIME_STATE_KEY = 'cadence_runtime_state';
+
+    /**
+     * Calcula el próximo timestamp UTC sumando únicamente días hábiles reales (Lunes a Viernes en America/Santiago)
+     * y asignando una hora/minuto aleatoria dentro de la ventana comercial (09:20 a 16:50 CLT) para evitar
+     * ráfagas artificiales a las 09:00:00 del lunes.
+     */
+    public static function computeNextBusinessTouchTimestamp(int $businessDaysToAdd): string {
+        $tzCl = new DateTimeZone('America/Santiago');
+        $dt = new DateTime('now', $tzCl);
+        $added = 0;
+        $target = max(1, $businessDaysToAdd);
+        while ($added < $target) {
+            $dt->modify('+1 day');
+            $dow = (int)$dt->format('N'); // 1=Lun .. 7=Dom
+            if ($dow >= 1 && $dow <= 5) {
+                $added++;
+            }
+        }
+        $randHour = random_int(9, 16);
+        $randMin = ($randHour === 9) ? random_int(20, 59) : (($randHour === 16) ? random_int(0, 50) : random_int(0, 59));
+        $randSec = random_int(5, 55);
+        $dt->setTime($randHour, $randMin, $randSec);
+        $dt->setTimezone(new DateTimeZone('UTC'));
+        return $dt->format('Y-m-d H:i:s');
+    }
+
+    public static function getRuntimeState(): array {
+        $raw = AdminCore::getSetting(self::RUNTIME_STATE_KEY);
+        return is_array($raw) ? $raw : [
+            'last_sent_at' => null,
+            'last_recipient' => null,
+            'next_global_send_at' => 0,
+        ];
+    }
 
     public static function getDefaultConfig(): array {
         $executiveLetterHtml = <<<'HTML'
@@ -87,7 +122,10 @@ HTML;
             'autopilot_enabled' => false,
             'sender_email' => 'contacto@keystoneadvisors.cl',
             'sender_name' => 'Rodrigo Díaz · Keystone Advisors',
-            'daily_limit' => 15,
+            'daily_limit' => 10,
+            'min_jitter_minutes' => 18,
+            'max_jitter_minutes' => 32,
+            'domain_cooldown_hours' => 48,
             'delay_touch2_days' => 4,
             'delay_touch3_days' => 5,
             'include_pixel' => false,
@@ -444,10 +482,10 @@ HTML;
         $nextTouchAt = null;
         if ($touchStep === 1) {
             $d2 = max(1, (int)($cfg['delay_touch2_days'] ?? 4));
-            $nextTouchAt = date('Y-m-d H:i:s', time() + ($d2 * 86400));
+            $nextTouchAt = self::computeNextBusinessTouchTimestamp($d2);
         } elseif ($touchStep === 2) {
             $d3 = max(1, (int)($cfg['delay_touch3_days'] ?? 5));
-            $nextTouchAt = date('Y-m-d H:i:s', time() + ($d3 * 86400));
+            $nextTouchAt = self::computeNextBusinessTouchTimestamp($d3);
         } else {
             $nextStatus = 'COMPLETED';
         }
@@ -463,19 +501,46 @@ HTML;
             WHERE id = ?
         ")->execute([$nextStatus, $touchStep, $nextTouchAt, (int)$lead['id']]);
 
+        $minJ = max(5, (int)($cfg['min_jitter_minutes'] ?? 18));
+        $maxJ = max($minJ + 1, (int)($cfg['max_jitter_minutes'] ?? 32));
+        $nextWindowEpoch = time() + random_int($minJ * 60, $maxJ * 60);
+        AdminCore::saveSetting(self::RUNTIME_STATE_KEY, [
+            'last_sent_at' => date('Y-m-d H:i:s'),
+            'last_recipient' => $toEmail,
+            'next_global_send_at' => $nextWindowEpoch,
+        ], $actor);
+
         AdminCore::logAudit($actor, 'CADENCE_TOUCH_SENT', $toEmail, "Toque {$touchStep}/3 desde {$rendered['sender_email']}");
         return [
             'success' => true,
             'track_token' => $trackTok,
             'touch_step' => $touchStep,
             'recipient' => $toEmail,
+            'next_touch_at' => $nextTouchAt,
         ];
     }
 
     public static function processScheduledBatch(PDO $db, int $maxOverride = 0, string $actor = 'cron_cadence'): array {
         self::syncRepliesAndAutoStop($db);
         $cfg = self::getConfig();
-        $dailyLimit = max(1, min(60, (int)($cfg['daily_limit'] ?? 15)));
+        $dailyLimit = max(1, min(60, (int)($cfg['daily_limit'] ?? 10)));
+        $cooldownHours = max(1, min(168, (int)($cfg['domain_cooldown_hours'] ?? 48)));
+        $rt = self::getRuntimeState();
+
+        // En modo pulso autónomo Cron ($maxOverride === 0):
+        // 1) Respetar pausa humana aleatoria (jitter 18-32 min) entre cada envío individual
+        // 2) Enviar estrictamente MÁXIMO 1 correo por pulso (Modo Humano 1-a-1)
+        if ($maxOverride <= 0) {
+            $nextAllowed = (int)($rt['next_global_send_at'] ?? 0);
+            if ($nextAllowed > time()) {
+                $waitMin = (int)ceil(($nextAllowed - time()) / 60);
+                return [
+                    'sent' => 0,
+                    'reason' => "Pausa humana anti-spam activa (próxima ventana en ~{$waitMin} min).",
+                    'next_global_send_at' => date('Y-m-d H:i:s', $nextAllowed),
+                ];
+            }
+        }
 
         $sentToday = (int)$db->query("
             SELECT COUNT(*) FROM outbound_dispatches
@@ -483,16 +548,18 @@ HTML;
         ")->fetchColumn();
 
         $remainingToday = max(0, $dailyLimit - $sentToday);
-        if ($maxOverride > 0) {
-            $batchLimit = min($maxOverride, max(1, $remainingToday));
-        } else {
-            $batchLimit = min(5, $remainingToday);
-        }
-
         if ($remainingToday <= 0) {
             return ['sent' => 0, 'reason' => "Tope diario alcanzado ({$sentToday}/{$dailyLimit})."];
         }
 
+        if ($maxOverride > 0) {
+            $batchLimit = min($maxOverride, $remainingToday);
+        } else {
+            // Modo Humano 1-a-1: máximo 1 correo por ciclo Cron
+            $batchLimit = 1;
+        }
+
+        $cooldownModifier = '-' . $cooldownHours . ' hours';
         $stmt = $db->prepare("
             SELECT m.*,
                 (SELECT b.score FROM bec_scans b WHERE LOWER(b.domain) = LOWER(m.domain) ORDER BY b.id DESC LIMIT 1) AS latest_bec_score,
@@ -504,20 +571,39 @@ HTML;
               AND m.status IN ('NUEVO', 'DIAGNOSTICO_ENVIADO')
               AND m.email NOT LIKE 'pendiente-correo-%'
               AND (m.next_touch_at IS NULL OR datetime(m.next_touch_at) <= datetime('now'))
+              AND LOWER(COALESCE(NULLIF(TRIM(m.domain), ''), SUBSTR(m.email, INSTR(m.email, '@') + 1))) NOT IN (
+                  SELECT DISTINCT LOWER(SUBSTR(recipient_email, INSTR(recipient_email, '@') + 1))
+                  FROM outbound_dispatches
+                  WHERE INSTR(recipient_email, '@') > 0
+                    AND datetime(created_at) >= datetime('now', ?)
+              )
             ORDER BY COALESCE(m.cadence_step, 0) DESC, m.id ASC
             LIMIT ?
         ");
-        $stmt->bindValue(1, $batchLimit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $cooldownModifier, PDO::PARAM_STR);
+        $stmt->bindValue(2, $batchLimit, PDO::PARAM_INT);
         $stmt->execute();
         $dueLeads = $stmt->fetchAll();
 
         $sentCount = 0;
         $errors = [];
+        $sentDomainsThisRun = [];
         foreach ($dueLeads as $lead) {
+            $em = strtolower(trim((string)($lead['email'] ?? '')));
+            $leadDom = strtolower(trim((string)($lead['domain'] ?? '')));
+            if ($leadDom === '' && strpos($em, '@') !== false) {
+                $leadDom = substr(strrchr($em, '@'), 1);
+            }
+            if ($leadDom !== '' && isset($sentDomainsThisRun[$leadDom])) {
+                continue;
+            }
             $nextStep = ((int)($lead['cadence_step'] ?? 0)) + 1;
             $res = self::dispatchLeadTouch($db, $lead, $nextStep, $actor);
             if ($res['success']) {
                 $sentCount++;
+                if ($leadDom !== '') {
+                    $sentDomainsThisRun[$leadDom] = true;
+                }
             } else {
                 $errors[] = $res['error'];
             }
@@ -527,6 +613,7 @@ HTML;
             'sent' => $sentCount,
             'sent_today_total' => $sentToday + $sentCount,
             'daily_limit' => $dailyLimit,
+            'domain_cooldown_hours' => $cooldownHours,
             'errors' => $errors,
         ];
     }
