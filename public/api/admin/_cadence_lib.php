@@ -151,16 +151,39 @@ HTML;
         ];
     }
 
+    private static function normalizeTouchMap(array $defMap, $savedMap): array {
+        if (!is_array($savedMap) || empty($savedMap)) {
+            return $defMap;
+        }
+        // Si alguna vez se serializó como lista 0..2, re-mapear limpiamente a '1'..'3'
+        if (isset($savedMap[0]) && !isset($savedMap['1']) && !isset($savedMap[1]['subject'])) {
+            $remapped = [];
+            foreach ([1, 2, 3] as $i) {
+                if (isset($savedMap[$i - 1]) && is_array($savedMap[$i - 1])) {
+                    $remapped[(string)$i] = $savedMap[$i - 1];
+                }
+            }
+            $savedMap = $remapped;
+        }
+        $out = [];
+        foreach (['1', '2', '3'] as $k) {
+            $base = $defMap[$k] ?? [];
+            $ov = $savedMap[$k] ?? ($savedMap[(int)$k] ?? []);
+            $out[$k] = is_array($ov) ? array_merge($base, $ov) : $base;
+        }
+        return $out;
+    }
+
     public static function getConfig(): array {
         $saved = AdminCore::getSetting(self::SETTING_KEY);
         $def = self::getDefaultConfig();
         if (!is_array($saved)) {
             return $def;
         }
-        $merged = array_merge($def, $saved);
-        $merged['html_wrappers'] = array_merge($def['html_wrappers'], is_array($saved['html_wrappers'] ?? null) ? $saved['html_wrappers'] : []);
-        $merged['touches'] = array_merge($def['touches'], is_array($saved['touches'] ?? null) ? $saved['touches'] : []);
-        $merged['cross_sell_touches'] = array_merge($def['cross_sell_touches'], is_array($saved['cross_sell_touches'] ?? null) ? $saved['cross_sell_touches'] : []);
+        $merged = array_replace($def, $saved);
+        $merged['html_wrappers'] = array_replace($def['html_wrappers'], is_array($saved['html_wrappers'] ?? null) ? $saved['html_wrappers'] : []);
+        $merged['touches'] = self::normalizeTouchMap($def['touches'], $saved['touches'] ?? null);
+        $merged['cross_sell_touches'] = self::normalizeTouchMap($def['cross_sell_touches'], $saved['cross_sell_touches'] ?? null);
         if (empty($saved['client_domain_rules']) || !is_array($saved['client_domain_rules'])) {
             $merged['client_domain_rules'] = $def['client_domain_rules'];
         }
