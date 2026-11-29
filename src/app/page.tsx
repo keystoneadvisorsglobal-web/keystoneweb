@@ -559,13 +559,13 @@ export default function HomePageV2() {
           3. EXECUTIVE HIGH-CONTRAST SPATIAL INTERFACE
       ====================================================================== */}
       <div
-        className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 lg:px-8 lg:py-6 transition-opacity duration-700 ${
+        className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-6 lg:px-8 lg:py-6 transition-opacity duration-700 ${
           hudReady ? "opacity-100" : "opacity-0"
         }`}
       >
         {/* TOP ROW: Luminous Platinum-Sapphire Logo + Frosted Obsidian Executive Utility Bar */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="pointer-events-auto">
+        <div className="flex flex-nowrap sm:flex-wrap items-center sm:items-start justify-between gap-2 sm:gap-3">
+          <div className="pointer-events-auto shrink-0">
             <KeystoneLivingBrandV2
               onSelectHome={() => jumpToChapter(0, false)}
             />
@@ -577,7 +577,7 @@ export default function HomePageV2() {
               backdropFilter: "blur(18px)",
               WebkitBackdropFilter: "blur(18px)",
             }}
-            className="pointer-events-auto flex flex-wrap items-center gap-2 sm:gap-3.5 px-3.5 py-2 rounded-full border border-sky-400/20 shadow-[0_8px_30px_rgba(0,0,0,0.65)] text-[11px] sm:text-xs font-semibold text-slate-200"
+            className="pointer-events-auto flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-3.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full border border-sky-400/20 shadow-[0_8px_30px_rgba(0,0,0,0.65)] text-[11px] sm:text-xs font-semibold text-slate-200"
           >
             {/* Restore 3D Emblem when Dissolved */}
             {activeChapterIdx >= 1 && isDissolved && (
@@ -590,10 +590,11 @@ export default function HomePageV2() {
                 style={{
                   fontFamily: "var(--font-jakarta), sans-serif",
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 text-sky-200 text-xs font-semibold border border-sky-400/40 hover:bg-sky-400 hover:text-[#020617] transition-all"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-sky-500/20 text-sky-200 text-[11px] sm:text-xs font-semibold border border-sky-400/40 hover:bg-sky-400 hover:text-[#020617] transition-all"
               >
-                <X className="w-3.5 h-3.5" />
-                <span>Emblema 3D</span>
+                <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span>3D</span>
+                <span className="hidden sm:inline">Emblema</span>
               </button>
             )}
 
@@ -683,10 +684,11 @@ export default function HomePageV2() {
               target="_blank"
               rel="noopener noreferrer"
               title={`WhatsApp Corporativo: ${siteConfig.whatsappDisplay}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 hover:bg-sky-400 text-white hover:text-[#020617] border border-sky-400/35 transition-all shadow-[0_0_16px_rgba(14,165,233,0.25)]"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-sky-500/20 hover:bg-sky-400 text-white hover:text-[#020617] border border-sky-400/35 transition-all shadow-[0_0_16px_rgba(14,165,233,0.25)]"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>{siteConfig.whatsappDisplay}</span>
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden text-[11px]">WhatsApp</span>
+              <span className="hidden sm:inline">{siteConfig.whatsappDisplay}</span>
             </a>
 
             {/* Cyber Light Tunnel Tone Switcher */}
@@ -748,14 +750,14 @@ export default function HomePageV2() {
             - STATE A (Not Dissolved): Luminous Pillar Headline + Click-on-3D Trigger
             - STATE B (Dissolved): Symmetrical Sapphire-Obsidian Glass Service Cards
         ================================================================== */}
-        <div className="relative flex-1 flex flex-col items-center justify-center my-2">
+        <div className="relative flex-1 min-h-0 flex flex-col items-center justify-center my-1 sm:my-2">
           {!isDissolved && (
             <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-between px-0 sm:px-3">
               <button
                 type="button"
                 onClick={() => jumpToChapter(activeChapterIdx - 1)}
                 aria-label="Anterior"
-                className="pointer-events-auto group flex items-center gap-2 py-3 px-3 text-sky-200/80 hover:text-white transition-all drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+                className="pointer-events-auto group flex items-center gap-2 py-3 px-2 sm:px-3 text-sky-200/80 hover:text-white transition-all drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
               >
                 <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
                 <span className="hidden sm:inline-block w-9 h-[1px] bg-sky-400/60 group-hover:w-14 group-hover:bg-sky-300 transition-all" />
@@ -765,7 +767,7 @@ export default function HomePageV2() {
                 type="button"
                 onClick={() => jumpToChapter(activeChapterIdx + 1)}
                 aria-label="Siguiente"
-                className="pointer-events-auto group flex items-center gap-2 py-3 px-3 text-sky-200/80 hover:text-white transition-all drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+                className="pointer-events-auto group flex items-center gap-2 py-3 px-2 sm:px-3 text-sky-200/80 hover:text-white transition-all drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
               >
                 <span className="hidden sm:inline-block w-9 h-[1px] bg-sky-400/60 group-hover:w-14 group-hover:bg-sky-300 transition-all" />
                 <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -773,7 +775,7 @@ export default function HomePageV2() {
             </div>
           )}
 
-          {/* CHAPTER 0 (INICIO): SEMANTIC H1 FOR SEARCH CRAWLERS + SUBTLE EXECUTIVE VALUE HOOK PILL */}
+          {/* CHAPTER 0 (INICIO): SEMANTIC H1 FOR SEARCH CRAWLERS + DESKTOP-ONLY VALUE HOOK PILL (HIDDEN ON MOBILE SO SUMÉRGETE & 3D TUNNEL SHINE 100%) */}
           {activeChapterIdx === 0 && !isDissolved && (
             <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-end h-full pb-2 sm:pb-4 text-center">
               <h1 className="sr-only">
@@ -785,7 +787,7 @@ export default function HomePageV2() {
                     "linear-gradient(135deg, rgba(6, 15, 36, 0.82) 0%, rgba(3, 8, 22, 0.92) 100%)",
                   backdropFilter: "blur(18px)",
                 }}
-                className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 px-4 sm:px-6 py-2.5 rounded-full border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)] text-xs sm:text-[13px]"
+                className="hidden sm:inline-flex pointer-events-auto flex-wrap items-center justify-center gap-2 sm:gap-3.5 px-4 sm:px-6 py-2.5 rounded-full border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)] text-xs sm:text-[13px]"
               >
                 <span className="font-semibold text-slate-200">
                   Ingeniería de Élite con Resultados Rápidos:
@@ -834,28 +836,28 @@ export default function HomePageV2() {
                   fontFamily: "var(--font-jakarta), sans-serif",
                   background: isHoveringSculpture
                     ? "#ffffff"
-                    : "linear-gradient(135deg, rgba(14, 165, 233, 0.92) 0%, rgba(37, 99, 235, 0.95) 100%)",
+                    : "linear-gradient(135deg, rgba(14, 165, 233, 0.88) 0%, rgba(37, 99, 235, 0.92) 100%)",
                   boxShadow: isHoveringSculpture
                     ? "0 0 34px rgba(255,255,255,0.75)"
-                    : "0 12px 32px rgba(14, 165, 233, 0.45)",
+                    : "0 10px 26px rgba(14, 165, 233, 0.40)",
                 }}
-                className={`pointer-events-auto group inline-flex items-center gap-2.5 px-6 py-3 rounded-full text-xs sm:text-sm font-bold transition-all duration-300 border ${
+                className={`pointer-events-auto group inline-flex items-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-2 sm:py-3 mb-0.5 sm:mb-0 rounded-full text-[11px] sm:text-sm font-bold transition-all duration-300 border ${
                   isHoveringSculpture
                     ? "text-[#020617] border-white scale-105"
                     : "text-white border-white/35 hover:scale-105"
                 }`}
               >
-                <Sparkles className="w-4 h-4 shrink-0" />
+                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>{activeHeaderSpec.ctaHint}</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
           )}
 
           {/* STATE B: DISSOLVED REVEAL — MULTI-COLOR JEWEL SHOWCASE CARDS */}
           {activeChapterIdx >= 1 && isDissolved && activePillar.cards && (
-            <div className="pointer-events-auto w-full max-w-[1240px] mx-auto px-2 sm:px-5 max-h-[73vh] overflow-y-auto py-1">
-              <div className="flex justify-center mb-3 sm:mb-4">
+            <div className="pointer-events-auto w-full max-w-[1240px] mx-auto px-1.5 sm:px-5 flex-1 min-h-0 max-h-full sm:max-h-[73vh] overflow-y-auto overscroll-contain py-1">
+              <div className="flex justify-center mb-1.5 sm:mb-4">
                 <KeystoneLuminousTitleV2
                   chapterIndex={activeChapterIdx}
                   primaryText={activePillar.label}
@@ -869,7 +871,7 @@ export default function HomePageV2() {
                   activePillar.cards.length === 3
                     ? "lg:grid-cols-3 max-w-5xl mx-auto"
                     : "lg:grid-cols-4"
-                } gap-4 sm:gap-5 items-stretch pt-2`}
+                } gap-2.5 sm:gap-5 items-stretch pt-1 sm:pt-2 pb-3 sm:pb-1`}
               >
                 {activePillar.cards.map((card, cardIdx) => {
                   const isCardExpanded = expandedCardId === card.id;
@@ -885,17 +887,17 @@ export default function HomePageV2() {
                       key={card.id}
                       style={{
                         background: isVip
-                          ? "linear-gradient(165deg, rgba(11, 24, 52, 0.96) 0%, rgba(4, 10, 26, 0.98) 100%)"
-                          : "linear-gradient(165deg, rgba(7, 16, 36, 0.93) 0%, rgba(3, 8, 21, 0.96) 100%)",
-                        backdropFilter: "blur(28px)",
-                        WebkitBackdropFilter: "blur(28px)",
+                          ? "linear-gradient(165deg, rgba(11, 24, 52, 0.94) 0%, rgba(4, 10, 26, 0.97) 100%)"
+                          : "linear-gradient(165deg, rgba(7, 16, 36, 0.91) 0%, rgba(3, 8, 21, 0.95) 100%)",
+                        backdropFilter: "blur(24px)",
+                        WebkitBackdropFilter: "blur(24px)",
                         borderColor: isCardExpanded
                           ? col?.hoverBorderColor || "rgba(56,189,248,0.8)"
                           : col?.borderColor || "rgba(255,255,255,0.18)",
                         boxShadow:
                           col?.cardShadow || "0 20px 50px rgba(0,0,0,0.8)",
                       }}
-                      className={`group/card relative flex flex-col justify-between border rounded-2xl p-5 sm:p-5.5 text-left transition-all duration-300 hover:-translate-y-1.5 ${
+                      className={`group/card relative flex flex-col justify-between border rounded-2xl p-3.5 sm:p-5.5 text-left transition-all duration-300 hover:-translate-y-1.5 ${
                         isVip ? "lg:-translate-y-1.5 ring-1 ring-amber-300/25" : ""
                       }`}
                     >
@@ -913,7 +915,7 @@ export default function HomePageV2() {
                       {/* Ambient Jewel Spotlight inside Card Top */}
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 top-0 h-36 rounded-t-2xl opacity-90 transition-opacity duration-300 group-hover/card:opacity-100"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-28 sm:h-36 rounded-t-2xl opacity-90 transition-opacity duration-300 group-hover/card:opacity-100"
                         style={{
                           background: col?.headerAura,
                         }}
@@ -921,7 +923,7 @@ export default function HomePageV2() {
 
                       {/* Floating VIP Crown Ribbon on Flagship Offer */}
                       {isVip && vipLabel && (
-                        <div className="relative z-10 -mt-8 mb-2.5 flex justify-center">
+                        <div className="relative z-10 -mt-6 sm:-mt-8 mb-1.5 sm:mb-2.5 flex justify-center">
                           <span
                             style={{
                               fontFamily: "var(--font-jakarta), sans-serif",
@@ -929,7 +931,7 @@ export default function HomePageV2() {
                                 col?.ribbonGradient ||
                                 "linear-gradient(90deg, #f59e0b, #38bdf8)",
                             }}
-                            className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-[0.10em] text-[#020617] shadow-[0_6px_20px_rgba(245,158,11,0.45)]"
+                            className="inline-flex items-center gap-1 px-3 sm:px-3.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.10em] text-[#020617] shadow-[0_6px_20px_rgba(245,158,11,0.45)]"
                           >
                             <span>{vipLabel}</span>
                           </span>
@@ -938,7 +940,7 @@ export default function HomePageV2() {
 
                       <div className="relative z-10">
                         {/* Top Row: Tier Number + Colored Value Pill */}
-                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2.5">
                           <span
                             style={{
                               backgroundColor: col?.tagBg,
@@ -946,13 +948,13 @@ export default function HomePageV2() {
                               color: col?.tagText,
                               fontFamily: "var(--font-jakarta), sans-serif",
                             }}
-                            className="inline-block px-2.5 py-0.5 rounded-md border text-[10px] font-extrabold uppercase tracking-[0.09em]"
+                            className="inline-block px-2 sm:px-2.5 py-0.5 rounded-md border text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.09em]"
                           >
                             {card.tag}
                           </span>
                           <span
                             style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
-                            className="text-[11px] font-bold tracking-[0.14em] text-white/30"
+                            className="text-[10px] sm:text-[11px] font-bold tracking-[0.14em] text-white/30"
                           >
                             {spec?.tierNumber || `0${cardIdx + 1}`}
                           </span>
@@ -961,7 +963,7 @@ export default function HomePageV2() {
                         {/* Product Name */}
                         <h3
                           style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
-                          className="text-[17.5px] sm:text-[18.5px] font-extrabold tracking-[-0.01em] text-white leading-snug"
+                          className="text-[15.5px] sm:text-[18.5px] font-extrabold tracking-[-0.01em] text-white leading-snug"
                         >
                           {card.title}
                         </h3>
@@ -970,22 +972,22 @@ export default function HomePageV2() {
                         {spec?.hookHeadline && (
                           <p
                             style={{ color: col?.tagText || "#bae6fd" }}
-                            className="text-[12.5px] font-semibold mt-1.5 leading-snug"
+                            className="text-[11.5px] sm:text-[12.5px] font-semibold mt-1 sm:mt-1.5 leading-snug"
                           >
                             “{spec.hookHeadline}”
                           </p>
                         )}
 
                         {/* Clear Executive Value Description */}
-                        <p className="text-xs sm:text-[12.5px] text-slate-300/90 mt-2 leading-relaxed">
+                        <p className="text-[11.5px] sm:text-[12.5px] text-slate-300/90 mt-1.5 sm:mt-2 leading-snug sm:leading-relaxed">
                           {card.description}
                         </p>
 
                         {/* Tangible ROI / Speed Checkmark */}
                         {spec?.roiBullet && (
-                          <div className="mt-3 flex items-center gap-1.5 text-[11.5px] font-semibold">
+                          <div className="mt-2 sm:mt-3 flex items-center gap-1.5 text-[11px] sm:text-[11.5px] font-semibold">
                             <span
-                              className="w-2 h-2 rounded-full shrink-0 shadow-sm"
+                              className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 shadow-sm"
                               style={{
                                 backgroundColor: col?.roiDotColor || "#38bdf8",
                                 boxShadow: `0 0 8px ${col?.roiDotColor || "#38bdf8"}`,
@@ -999,17 +1001,17 @@ export default function HomePageV2() {
                       </div>
 
                       {/* Bottom Conversion Block: Jewel-Highlighted Investment Showcase + Action CTA */}
-                      <div className="relative z-10 mt-4 pt-3 border-t border-white/10">
+                      <div className="relative z-10 mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-white/10">
                         <div
                           style={{
                             background: col?.priceBoxBg,
                             borderColor: col?.priceBoxBorder,
                           }}
-                          className="rounded-xl border px-3.5 py-2.5 mb-3"
+                          className="rounded-xl border px-3 sm:px-3.5 py-2 sm:py-2.5 mb-2 sm:mb-3"
                         >
                           <div className="flex items-baseline flex-wrap gap-1.5">
                             {spec?.pricePrefix && (
-                              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-300">
+                              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] text-slate-300">
                                 {spec.pricePrefix}
                               </span>
                             )}
@@ -1023,18 +1025,18 @@ export default function HomePageV2() {
                                 backgroundClip: "text",
                                 color: "transparent",
                               }}
-                              className="text-[22px] sm:text-[24px] font-extrabold tracking-tight leading-none"
+                              className="text-[18px] sm:text-[24px] font-extrabold tracking-tight leading-none"
                             >
                               {spec ? spec.priceMain : card.priceHighlight}
                             </span>
                             {spec?.priceSuffix && (
-                              <span className="text-xs font-bold text-slate-200">
+                              <span className="text-[11px] sm:text-xs font-bold text-slate-200">
                                 {spec.priceSuffix}
                               </span>
                             )}
                           </div>
                           {card.priceNote && (
-                            <div className="text-[10.5px] font-medium text-slate-300/80 mt-1">
+                            <div className="text-[10px] sm:text-[10.5px] font-medium text-slate-300/80 mt-0.5 sm:mt-1">
                               {card.priceNote}
                             </div>
                           )}
@@ -1133,13 +1135,17 @@ export default function HomePageV2() {
             1) Floating Sapphire-Glass Spatial Typography Menu (100% crisp legibility)
             2) Luminous White & Cyan Official Partners Marquee
         ================================================================== */}
-        <div className="w-full flex flex-col items-center gap-2.5 sm:gap-3 pt-1">
-          <div className="pointer-events-auto">
+        <div className="w-full shrink-0 flex flex-col items-center gap-1.5 sm:gap-3 pt-1">
+          <div className="pointer-events-auto w-full flex justify-center">
             <KeystoneSpatialTextNavV2 items={spatialNavItems} />
           </div>
 
-          {/* Mobile compact legal/trust links */}
-          <div className="pointer-events-auto flex md:hidden items-center justify-center gap-4 text-[11px] font-semibold text-slate-300">
+          {/* Mobile compact legal/trust links — hidden while browsing cards on mobile so nav & cards get maximum space */}
+          <div
+            className={`pointer-events-auto ${
+              isDissolved ? "hidden" : "flex"
+            } md:hidden items-center justify-center gap-3 text-[10.5px] font-semibold text-slate-300`}
+          >
             <Link href="/trust/" className="hover:text-white">
               Trust Center
             </Link>
@@ -1153,14 +1159,18 @@ export default function HomePageV2() {
             </button>
           </div>
 
-          <div className="w-full border-t border-sky-400/20 pt-2">
+          <div
+            className={`w-full border-t border-sky-400/20 pt-1.5 sm:pt-2 ${
+              isDissolved ? "hidden sm:block" : "block"
+            }`}
+          >
             <KeystonePartnersMarqueeV2 items={siteConfig.partnersMarquee} />
           </div>
 
-          {/* Crawlable Internal Architecture Links for Search Engines & Direct Deep-Dive Navigation (SOL-0415) */}
+          {/* Crawlable Internal Architecture Links — always in DOM on sm+ & desktop for SEO, hidden visually on tight mobile portrait so bottom nav stays clean */}
           <nav
             aria-label="Áreas de Especialización Keystone Advisors"
-            className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 pt-0.5 text-[10.5px] font-medium text-slate-400/80"
+            className="hidden sm:flex pointer-events-auto flex-wrap items-center justify-center gap-x-3.5 gap-y-1 pt-0.5 text-[10.5px] font-medium text-slate-400/80"
           >
             <Link href="/salesforce-fsc/" className="hover:text-sky-300 transition-colors">
               Salesforce & Banca FSC

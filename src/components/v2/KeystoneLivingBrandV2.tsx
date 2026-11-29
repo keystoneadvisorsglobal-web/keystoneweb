@@ -227,10 +227,10 @@ export default function KeystoneLivingBrandV2({
       aria-label="Keystone Advisors"
       className="block focus:outline-none select-none cursor-pointer"
     >
-      {/* +30% Larger Dimensions (was 265x66 / sm:338x85 -> now 345x86 / sm:440x110) + tasteful sapphire bloom */}
+      {/* Responsive Dimensions: compact on smartphone portrait so header stays on 1 clean line, full +30% 4K presence on sm/lg */}
       <canvas
         ref={canvasRef}
-        className="w-[325px] h-[82px] sm:w-[405px] sm:h-[103px] lg:w-[440px] lg:h-[112px] block drop-shadow-[0_0_12px_rgba(125,211,252,0.28)] drop-shadow-[0_3px_14px_rgba(2,8,23,0.95)]"
+        className="w-[188px] h-[48px] sm:w-[405px] sm:h-[103px] lg:w-[440px] lg:h-[112px] block drop-shadow-[0_0_12px_rgba(125,211,252,0.28)] drop-shadow-[0_3px_14px_rgba(2,8,23,0.95)]"
       />
     </button>
   );
