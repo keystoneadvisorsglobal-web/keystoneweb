@@ -133,6 +133,8 @@ if ($method === 'POST') {
                 : 'executive_letter',
             'html_wrappers' => array_merge($current['html_wrappers'], is_array($incoming['html_wrappers'] ?? null) ? $incoming['html_wrappers'] : []),
             'touches' => array_merge($current['touches'], is_array($incoming['touches'] ?? null) ? $incoming['touches'] : []),
+            'cross_sell_touches' => array_merge($current['cross_sell_touches'], is_array($incoming['cross_sell_touches'] ?? null) ? $incoming['cross_sell_touches'] : []),
+            'client_domain_rules' => is_array($incoming['client_domain_rules'] ?? null) ? array_values($incoming['client_domain_rules']) : $current['client_domain_rules'],
         ];
 
         AdminCore::saveSetting(KeystoneCadenceLib::SETTING_KEY, $updated, $me['username']);
