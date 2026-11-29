@@ -1126,7 +1126,15 @@ if ($method === 'POST') {
         $companyLabel = $leadRow && !empty($leadRow['company']) ? (string)$leadRow['company'] : $scan['domain'];
         $serviceFocus = $leadRow && !empty($leadRow['service_name']) ? (string)$leadRow['service_name'] : 'Arquitectura & Ciberseguridad';
 
-        if ((int)$scan['score'] < 85) {
+        // Regla Anti-Colisión para Clientes Activos (@bv.com.do — SOL-0419): jamás ofrecer Salesforce FSC donde ya somos implementadores
+        if (strtolower($scan['domain']) === 'bv.com.do' || stripos($companyLabel, 'vimenca') !== false) {
+            $suggestedSubject = "{$companyLabel} · Práctica complementaria Keystone: DeepShield Anti-Vishing IA & KeyHub Enterprise";
+            $suggestedBody = "Hola {$firstName},\n\n"
+                . "Aprovechando el trabajo conjunto que ya venimos desarrollando en el banco, revisamos también de forma pasiva la postura pública de {$scan['domain']} ({$scan['score']}/100 · {$scan['dmarc']}) y quería compartirte nuestras dos líneas complementarias fuera del frente CRM:\n\n"
+                . "1) Suite DeepShield: Simulaciones de Red Teaming frente a clonación de voz con IA (Vishing) y custodia criptográfica fuera de banda (OOB) para operaciones críticas.\n"
+                . "2) KeyHub Enterprise & Squads IA: Nuestra plataforma de gobierno GitFlow + Code Graph (-97% tokens) y células híbridas para otros sistemas core del banco.\n\n"
+                . "¿Te parece si lo revisamos 15 minutos esta semana?";
+        } elseif ((int)$scan['score'] < 85) {
             $suggestedSubject = "{$companyLabel} | Hallazgo de exposición pasiva en {$scan['domain']} ({$scan['score']}/100)";
             $suggestedBody = "Hola {$firstName},\n\n"
                 . "Junto con saludarte, en el marco de nuestro radar preventivo para {$serviceFocus}, verificamos de forma 100% pasiva los registros públicos de {$scan['domain']} y notamos una brecha relevante ante suplantación ejecutiva (BEC):\n\n"

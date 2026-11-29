@@ -116,6 +116,38 @@ HTML;
                     'cta_text' => 'Explorar Portal Keystone Advisors',
                 ],
             ],
+            'client_domain_rules' => [
+                [
+                    'domain' => 'bv.com.do',
+                    'client_name' => 'Banco Vimenca',
+                    'excluded_pillars' => ['Salesforce FSC'],
+                    'mode' => 'CROSS_SELL_CLIENT',
+                    'note' => 'Cliente activo en Salesforce FSC — prohibido ofertar FSC; aplica Track Cross-Sell (DeepShield, KeyHub SaaS y Squads para otros sistemas) con tono de socio actual.',
+                ],
+            ],
+            'cross_sell_touches' => [
+                '1' => [
+                    'label' => 'Cross-Sell Toque 1 · Día 1 (DeepShield Ciberseguridad & Anti-Vishing IA)',
+                    'landing_slug' => 'ciberseguridad-bec',
+                    'subject' => '{{EMPRESA}} · Práctica de Ciberdefensa Activa & Anti-Vishing IA (Keystone)',
+                    'body' => "Hola {{NOMBRE_CORTO}},\n\nAprovechando el trabajo conjunto que ya venimos desarrollando con {{EMPRESA}}, quería compartirte brevemente una práctica independiente de Keystone que está apoyando a entidades financieras de la región: nuestra suite DeepShield.\n\nEstá enfocada en simulaciones éticas de Red Teaming frente a clonación de voz con IA (Vishing ejecutivo) y validación criptográfica fuera de banda (OOB) para operaciones críticas y tesorería.\n\nTe dejo abajo el resumen de arquitectura por si les suma valor revisarlo junto al equipo de Seguridad de la Información.",
+                    'cta_text' => 'Conocer Suite DeepShield & Anti-Vishing IA',
+                ],
+                '2' => [
+                    'label' => 'Cross-Sell Toque 2 · Día 4 (KeyHub Enterprise & Gobierno de Agentes IA)',
+                    'landing_slug' => 'keyhub-saas',
+                    'subject' => 'Re: {{EMPRESA}} · Plataforma KeyHub & Gobierno de Ingeniería con IA',
+                    'body' => "Hola {{NOMBRE_CORTO}},\n\nSumando un segundo frente complementario para el radar tecnológico de {{EMPRESA}}: la misma plataforma KeyHub + Code Knowledge Graph con la que gobernamos calidad, cadena de custodia GitFlow y despliegues está disponible en modalidad Enterprise para los equipos internos de TI del banco (sobre cualquier stack: Java, .NET, PHP, APIs o Cloud).\n\nPermite coordinar células humanas y agentes especializados reduciendo hasta en 97% el gasto de tokens y evitando colisiones en producción. Si quieres verla por dentro en 15 minutos, encantado de mostrártela.",
+                    'cta_text' => 'Ver Arquitectura KeyHub Enterprise & IA',
+                ],
+                '3' => [
+                    'label' => 'Cross-Sell Toque 3 · Día 9 (Squads Híbridos para Otros Sistemas fuera de CRM)',
+                    'landing_slug' => 'desarrollo-offshore',
+                    'subject' => '{{EMPRESA}} · Células Senior + IA para otros sistemas y canales digitales',
+                    'body' => "Hola {{NOMBRE_CORTO}},\n\nCierro este breve recorrido por nuestras otras líneas solo para que tengas presente que, más allá de nuestra operación actual en el frente CRM, contamos con Squads Híbridos Senior + IA dedicados a modernización de portales web, middleware/APIs y automatización sobre otros sistemas core del banco.\n\nQuedo 100% a tu disposición cuando tengan algún proyecto o cuello de botella en otras áreas de TI donde podamos apoyarlos con la misma agilidad.",
+                    'cta_text' => 'Explorar Células Híbridas Senior + IA',
+                ],
+            ],
         ];
     }
 
@@ -128,7 +160,29 @@ HTML;
         $merged = array_merge($def, $saved);
         $merged['html_wrappers'] = array_merge($def['html_wrappers'], is_array($saved['html_wrappers'] ?? null) ? $saved['html_wrappers'] : []);
         $merged['touches'] = array_merge($def['touches'], is_array($saved['touches'] ?? null) ? $saved['touches'] : []);
+        $merged['cross_sell_touches'] = array_merge($def['cross_sell_touches'], is_array($saved['cross_sell_touches'] ?? null) ? $saved['cross_sell_touches'] : []);
+        if (empty($saved['client_domain_rules']) || !is_array($saved['client_domain_rules'])) {
+            $merged['client_domain_rules'] = $def['client_domain_rules'];
+        }
         return $merged;
+    }
+
+    public static function matchClientDomainRule(array $lead, ?array $cfg = null): ?array {
+        $cfg = $cfg ?? self::getConfig();
+        $rules = is_array($cfg['client_domain_rules'] ?? null) ? $cfg['client_domain_rules'] : [];
+        $email = strtolower(trim((string)($lead['email'] ?? '')));
+        $emailDom = strpos($email, '@') !== false ? substr(strrchr($email, '@'), 1) : '';
+        $leadDom = strtolower(trim((string)($lead['domain'] ?? '')));
+        $checkDom = $leadDom !== '' ? $leadDom : $emailDom;
+
+        foreach ($rules as $r) {
+            $rDom = strtolower(trim((string)($r['domain'] ?? '')));
+            if ($rDom === '') continue;
+            if ($checkDom === $rDom || $emailDom === $rDom || (substr($checkDom, -strlen('.' . $rDom)) === '.' . $rDom)) {
+                return $r;
+            }
+        }
+        return null;
     }
 
     public static function isValidCorporateEmail(string $email): bool {
@@ -180,7 +234,14 @@ HTML;
     public static function renderTouchEmail(array $lead, int $touchStep = 1, ?array $overrideCfg = null, string $trackToken = 'preview_demo'): array {
         $cfg = $overrideCfg ?? self::getConfig();
         $stepKey = (string)max(1, min(3, $touchStep));
-        $touchTpl = $cfg['touches'][$stepKey] ?? $cfg['touches']['1'];
+        $matchedRule = self::matchClientDomainRule($lead, $cfg);
+        $isClientCrossSell = ($matchedRule !== null && ($matchedRule['mode'] ?? 'CROSS_SELL_CLIENT') === 'CROSS_SELL_CLIENT');
+
+        if ($isClientCrossSell) {
+            $touchTpl = $cfg['cross_sell_touches'][$stepKey] ?? $cfg['cross_sell_touches']['1'];
+        } else {
+            $touchTpl = $cfg['touches'][$stepKey] ?? $cfg['touches']['1'];
+        }
         $styleKey = (string)($cfg['active_style'] ?? 'executive_letter');
         $wrapperHtml = (string)($cfg['html_wrappers'][$styleKey] ?? $cfg['html_wrappers']['executive_letter']);
 
@@ -196,7 +257,12 @@ HTML;
         $pillar = trim((string)($lead['pillar'] ?? 'Digital Core'));
         $senderEmail = trim((string)($cfg['sender_email'] ?? 'contacto@keystoneadvisors.cl'));
 
-        $landingSlug = self::resolvePillarLandingSlug($lead);
+        if ($isClientCrossSell && !empty($touchTpl['landing_slug'])) {
+            $landingSlug = (string)$touchTpl['landing_slug'];
+            $service = 'Suite Complementaria Keystone (DeepShield · KeyHub · Squads IA)';
+        } else {
+            $landingSlug = self::resolvePillarLandingSlug($lead);
+        }
         $host = 'keystoneadvisors.cl';
         $ctaUrl = "https://{$host}/api/track.php?c=" . rawurlencode($trackToken) . "&p=" . rawurlencode($landingSlug);
         if ($landingSlug === 'ciberseguridad-bec' && $domain !== '') {
@@ -267,6 +333,11 @@ HTML;
             'body_text' => $rawBody,
             'cta_url' => $ctaUrl,
             'landing_slug' => $landingSlug,
+            'is_existing_client' => ($matchedRule !== null),
+            'client_rule_mode' => $matchedRule['mode'] ?? null,
+            'client_rule_note' => $matchedRule
+                ? ("Regla Activa @" . ($matchedRule['domain'] ?? '') . ": Excluye " . implode(', ', (array)($matchedRule['excluded_pillars'] ?? [])) . " → Track Cross-Sell Socio Actual")
+                : null,
             'html' => $finalHtml,
         ];
     }
@@ -312,6 +383,11 @@ HTML;
         }
 
         $cfg = self::getConfig();
+        $matchedRule = self::matchClientDomainRule($lead, $cfg);
+        if ($matchedRule !== null && ($matchedRule['mode'] ?? '') === 'BLOCK_ALL') {
+            $db->prepare("UPDATE micro_leads SET cadence_status = 'PAUSED' WHERE id = ?")->execute([(int)$lead['id']]);
+            return ['success' => false, 'error' => 'Dominio bloqueado por regla de cuenta activa (@' . ($matchedRule['domain'] ?? '') . ').'];
+        }
         $trackTok = 'cad' . $touchStep . '_' . bin2hex(random_bytes(10));
         $rendered = self::renderTouchEmail($lead, $touchStep, $cfg, $trackTok);
 

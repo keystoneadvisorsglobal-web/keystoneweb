@@ -434,8 +434,8 @@ export default function AdminConsoleClient() {
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string>("");
-  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.0");
-  const [consoleSol, setConsoleSol] = useState<string>("SOL-0418");
+  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.1");
+  const [consoleSol, setConsoleSol] = useState<string>("SOL-0419");
   const [googleSsoEnabled, setGoogleSsoEnabled] = useState<boolean>(true);
 
   // Login & 2FA Gate
