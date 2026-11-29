@@ -43,6 +43,7 @@ import {
   BookOpen,
   BarChart3,
 } from "lucide-react";
+import QRCode from "qrcode";
 import TelemetryAnalyticsPanel from "@/components/admin/TelemetryAnalyticsPanel";
 import GrowthOmnichannelStudio from "@/components/admin/GrowthOmnichannelStudio";
 import {
@@ -667,6 +668,9 @@ export default function AdminConsoleClient() {
   const [newOpPass, setNewOpPass] = useState<string>("");
   const [totpSetupSecret, setTotpSetupSecret] = useState<string | null>(null);
   const [totpSetupUrl, setTotpSetupUrl] = useState<string | null>(null);
+  const [totpQrDataUrl, setTotpQrDataUrl] = useState<string | null>(null);
+  const [totpBusy, setTotpBusy] = useState<boolean>(false);
+  const [totpError, setTotpError] = useState<string | null>(null);
   const [totpVerifyInput, setTotpVerifyInput] = useState<string>("");
 
   const notify = useCallback((msg: string) => {
@@ -686,7 +690,7 @@ export default function AdminConsoleClient() {
           "Content-Type": "application/json",
           "X-CSRF-Token": tokenToUse,
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, csrf_token: tokenToUse }),
       });
       if (res.status === 403) {
         const sess = await fetch("/api/admin/auth.php?action=session", {
@@ -704,11 +708,21 @@ export default function AdminConsoleClient() {
               "Content-Type": "application/json",
               "X-CSRF-Token": tokenToUse,
             },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({ ...payload, csrf_token: tokenToUse }),
           });
         }
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({
+        success: false,
+        error: "Respuesta inválida del servidor. Recargue la consola.",
+      }));
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setLoginError(
+          data.error ||
+            "Su sesión expiró o cambió de dominio. Ingrese nuevamente."
+        );
+      }
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Error procesando solicitud");
       }
@@ -1277,19 +1291,35 @@ export default function AdminConsoleClient() {
 
   // 2FA & Operators Handlers
   const handleStart2FaSetup = async () => {
+    setTotpBusy(true);
+    setTotpError(null);
     try {
       const data = await apiPost("/api/admin/auth.php", {
         action: "setup_2fa",
       });
       setTotpSetupSecret(data.secret);
       setTotpSetupUrl(data.otpauth_url);
+      if (data.otpauth_url) {
+        const qrPng = await QRCode.toDataURL(data.otpauth_url, {
+          width: 196,
+          margin: 1,
+          color: { dark: "#020617", light: "#FFFFFF" },
+        });
+        setTotpQrDataUrl(qrPng);
+      }
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Error iniciando 2FA");
+      const msg = err instanceof Error ? err.message : "Error iniciando 2FA";
+      setTotpError(msg);
+      notify(msg);
+    } finally {
+      setTotpBusy(false);
     }
   };
 
   const handleConfirm2Fa = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTotpBusy(true);
+    setTotpError(null);
     try {
       const data = await apiPost("/api/admin/auth.php", {
         action: "confirm_2fa",
@@ -1297,12 +1327,17 @@ export default function AdminConsoleClient() {
       });
       setTotpSetupSecret(null);
       setTotpSetupUrl(null);
+      setTotpQrDataUrl(null);
       setTotpVerifyInput("");
       setCurrentUser((prev) => (prev ? { ...prev, totp_enabled: true } : null));
       notify(data.message);
       loadAllConsoleData(currentUser?.role);
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Código TOTP inválido");
+      const msg = err instanceof Error ? err.message : "Código TOTP inválido";
+      setTotpError(msg);
+      notify(msg);
+    } finally {
+      setTotpBusy(false);
     }
   };
 
@@ -5706,33 +5741,67 @@ export default function AdminConsoleClient() {
                   ) : (
                     <button
                       type="button"
+                      disabled={totpBusy}
                       onClick={handleStart2FaSetup}
                       style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
-                      className="px-4 py-2 rounded-xl bg-emerald-300 hover:bg-white text-[#0A0E15] text-xs font-bold uppercase tracking-wider"
+                      className="px-4 py-2 rounded-xl bg-emerald-300 hover:bg-white text-[#0A0E15] text-xs font-bold uppercase tracking-wider disabled:opacity-60"
                     >
-                      Configurar 2FA Ahora
+                      {totpBusy ? "Generando QR..." : "Configurar 2FA Ahora"}
                     </button>
                   )}
                 </div>
 
+                {totpError && (
+                  <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-2.5 text-xs text-rose-200">
+                    {totpError}
+                  </div>
+                )}
+
                 {totpSetupSecret && (
                   <form
                     onSubmit={handleConfirm2Fa}
-                    className="rounded-xl bg-[#080B11] border border-emerald-400/30 p-4 space-y-3"
+                    className="rounded-xl bg-[#080B11] border border-emerald-400/30 p-4 sm:p-5 space-y-4"
                   >
-                    <div className="text-xs text-white/80">
-                      1. Ingrese esta clave secreta Base32 en su aplicación
-                      autenticadora (o escanee vía URI):
-                    </div>
-                    <div className="font-mono text-sm font-bold tracking-widest text-emerald-300 bg-white/[0.04] px-3 py-2 rounded-lg inline-block">
-                      {totpSetupSecret}
-                    </div>
-                    {totpSetupUrl && (
-                      <div className="text-[11px] text-white/40 break-all font-mono">
-                        {totpSetupUrl}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                      {totpQrDataUrl && (
+                        <div className="p-2 rounded-xl bg-white shrink-0 shadow-lg">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={totpQrDataUrl}
+                            alt="Código QR 2FA TOTP"
+                            width={156}
+                            height={156}
+                            className="w-[156px] h-[156px] rounded"
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-2.5 flex-1">
+                        <div className="text-xs text-white/85 font-medium">
+                          1. Escanea este código QR desde Google Authenticator, Authy o 1Password (100% generado en tu navegador, cero envío externo), o copia la clave Base32:
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-bold tracking-widest text-emerald-300 bg-white/[0.05] border border-emerald-400/25 px-3 py-2 rounded-lg">
+                            {totpSetupSecret}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(totpSetupSecret);
+                              notify("Clave Base32 copiada al portapapeles.");
+                            }}
+                            className="px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/15 text-xs text-white/80"
+                          >
+                            Copiar Clave
+                          </button>
+                        </div>
+                        {totpSetupUrl && (
+                          <div className="text-[10.5px] text-white/35 break-all font-mono">
+                            {totpSetupUrl}
+                          </div>
+                        )}
                       </div>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
                       <input
                         type="text"
                         required
@@ -5744,9 +5813,10 @@ export default function AdminConsoleClient() {
                       />
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-xl bg-emerald-300 text-[#0A0E15] text-xs font-bold uppercase"
+                        disabled={totpBusy}
+                        className="px-4 py-2 rounded-xl bg-emerald-300 hover:bg-white text-[#0A0E15] text-xs font-bold uppercase disabled:opacity-60"
                       >
-                        Confirmar y Activar
+                        {totpBusy ? "Verificando..." : "Confirmar y Activar"}
                       </button>
                     </div>
                   </form>
