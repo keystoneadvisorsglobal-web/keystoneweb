@@ -5,11 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ShieldCheck,
-  Lock,
   Mail,
   MessageCircle,
-  ChevronUp,
-  ExternalLink,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
@@ -202,7 +199,6 @@ export default function TrustPageClient() {
   const [loading, setLoading] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>("ALL");
-  const [portalsOpen, setPortalsOpen] = useState(false);
   const [legalModal, setLegalModal] = useState<LegalModalTab>(null);
   const [hudReady, setHudReady] = useState(false);
   const [bootPct, setBootPct] = useState(0);
@@ -212,7 +208,6 @@ export default function TrustPageClient() {
   const [cyberThemeId, setCyberThemeId] = useState<CyberThemeId>("sapphire_core");
   const [themePickerOpen, setThemePickerOpen] = useState<boolean>(false);
 
-  const portalsMenuRef = useRef<HTMLDivElement>(null);
   const themeMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -258,12 +253,6 @@ export default function TrustPageClient() {
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (
-        portalsMenuRef.current &&
-        !portalsMenuRef.current.contains(e.target as Node)
-      ) {
-        setPortalsOpen(false);
-      }
       if (
         themeMenuRef.current &&
         !themeMenuRef.current.contains(e.target as Node)
@@ -460,62 +449,6 @@ export default function TrustPageClient() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse" />
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>Trust Center</span>
-            </div>
-
-            {/* Portales Dropdown */}
-            <div ref={portalsMenuRef} className="relative hidden md:block">
-              <button
-                type="button"
-                onClick={() => setPortalsOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 text-slate-200 hover:text-sky-300 transition-colors"
-              >
-                <Lock className="w-3.5 h-3.5 text-sky-400" />
-                <span>Portales</span>
-                <ChevronUp
-                  className={`w-3 h-3 transition-transform ${
-                    portalsOpen ? "rotate-0" : "rotate-180"
-                  }`}
-                />
-              </button>
-
-              {portalsOpen && (
-                <div
-                  style={{
-                    backgroundColor: "rgba(4, 10, 24, 0.96)",
-                    backdropFilter: "blur(24px)",
-                  }}
-                  className="absolute right-0 top-full mt-2.5 w-64 border border-sky-400/25 rounded-xl p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] text-left text-white z-40"
-                >
-                  <Link
-                    href="/shield/portal/"
-                    className="flex items-start justify-between p-2.5 rounded-lg hover:bg-sky-500/15 transition-colors group"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-white group-hover:text-sky-300">
-                        Portal DeepShield
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Custodia OOB y órdenes de pago
-                      </div>
-                    </div>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-300 mt-0.5" />
-                  </Link>
-                  <Link
-                    href="/shield/portal/?tab=whitelist"
-                    className="flex items-start justify-between p-2.5 rounded-lg hover:bg-sky-500/15 transition-colors group"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-white group-hover:text-sky-300">
-                        Padrón Proveedores & DMARC
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Cuentas verificadas y anti-BEC
-                      </div>
-                    </div>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-300 mt-0.5" />
-                  </Link>
-                </div>
-              )}
             </div>
 
             <button
@@ -1178,13 +1111,6 @@ export default function TrustPageClient() {
             >
               Legal y Cumplimiento
             </button>
-            <span className="text-white/25">·</span>
-            <a
-              href={`mailto:${siteConfig.contactEmail}?subject=Trust%20Center%20Consulta`}
-              className="hover:text-sky-300 transition-colors"
-            >
-              Canal de Incidentes
-            </a>
             <span className="text-white/25">·</span>
             <span className="text-emerald-400 font-bold">SLA 99.9%</span>
           </div>
