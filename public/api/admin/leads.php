@@ -190,29 +190,96 @@ if ($method === 'POST') {
             AdminCore::jsonError('Identificador de solicitud inválido.', 422);
         }
 
+        $curStmt = $db->prepare("SELECT * FROM micro_leads WHERE id = ? LIMIT 1");
+        $curStmt->execute([$leadId]);
+        $existingLead = $curStmt->fetch();
+        if (!$existingLead) {
+            AdminCore::jsonError('Registro de solicitud o prospecto no encontrado.', 404);
+        }
+
         $allowedStatuses = ['NUEVO', 'DIAGNOSTICO_ENVIADO', 'REUNION_EJECUTIVA', 'PROPUESTA', 'GANADO_KEYHUB', 'DESCARTADO'];
-        $status = strtoupper(trim((string)($body['status'] ?? 'NUEVO')));
+        $status = strtoupper(trim((string)($body['status'] ?? $existingLead['status'] ?? 'NUEVO')));
         if (!in_array($status, $allowedStatuses, true)) {
             $status = 'NUEVO';
         }
 
-        $priority = strtoupper(trim((string)($body['priority'] ?? 'ALTA')));
+        $priority = strtoupper(trim((string)($body['priority'] ?? $existingLead['priority'] ?? 'ALTA')));
         if (!in_array($priority, ['CRITICA', 'ALTA', 'MEDIA', 'BAJA'], true)) {
             $priority = 'ALTA';
         }
 
-        $assignedTo = trim((string)($body['assigned_to'] ?? ''));
-        $notes = trim((string)($body['notes'] ?? ''));
+        $email = isset($body['email']) ? strtolower(trim((string)$body['email'])) : strtolower(trim((string)($existingLead['email'] ?? '')));
+        $isPlaceholderEmail = (strpos($email, 'pendiente-correo-') === 0 || strpos($email, '@prospeccion-linkedin.b2b') !== false);
+        if ($email === '' || (!$isPlaceholderEmail && !filter_var($email, FILTER_VALIDATE_EMAIL))) {
+            AdminCore::jsonError('Ingrese un correo electrónico corporativo válido.', 422);
+        }
+
+        $domain = (string)($existingLead['domain'] ?? '');
+        if (!$isPlaceholderEmail && strpos($email, '@') !== false) {
+            $domain = strtolower(substr(strrchr($email, '@'), 1));
+        }
+
+        $contactName = isset($body['contact_name']) ? trim((string)$body['contact_name']) : (string)($existingLead['contact_name'] ?? '');
+        $company = isset($body['company']) ? trim((string)$body['company']) : (string)($existingLead['company'] ?? '');
+        $roleTitle = isset($body['role_title']) ? trim((string)$body['role_title']) : (string)($existingLead['role_title'] ?? '');
+        $phone = isset($body['phone']) ? trim((string)$body['phone']) : (string)($existingLead['phone'] ?? '');
+        $country = isset($body['country']) ? trim((string)$body['country']) : (string)($existingLead['country'] ?? '');
+        $pillar = isset($body['pillar']) ? trim((string)$body['pillar']) : (string)($existingLead['pillar'] ?? '');
+        $serviceName = isset($body['service_name']) ? trim((string)$body['service_name']) : (string)($existingLead['service_name'] ?? '');
+        $assignedTo = isset($body['assigned_to']) ? trim((string)$body['assigned_to']) : (string)($existingLead['assigned_to'] ?? '');
+        $notes = isset($body['notes']) ? trim((string)$body['notes']) : (string)($existingLead['notes'] ?? '');
+
+        $cadenceStatus = (string)($existingLead['cadence_status'] ?? 'IDLE');
+        if (!$isPlaceholderEmail && $cadenceStatus === 'SKIPPED_NO_EMAIL') {
+            $cadenceStatus = 'IDLE';
+        } elseif ($isPlaceholderEmail && $cadenceStatus === 'IDLE') {
+            $cadenceStatus = 'SKIPPED_NO_EMAIL';
+        }
 
         $stmt = $db->prepare("
             UPDATE micro_leads
-            SET status = ?, priority = ?, assigned_to = ?, notes = ?, updated_at = CURRENT_TIMESTAMP
+            SET email = ?,
+                domain = ?,
+                contact_name = ?,
+                company = ?,
+                role_title = ?,
+                phone = ?,
+                country = ?,
+                pillar = ?,
+                service_name = ?,
+                status = ?,
+                priority = ?,
+                assigned_to = ?,
+                notes = ?,
+                cadence_status = ?,
+                updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         ");
-        $stmt->execute([$status, $priority, $assignedTo, $notes, $leadId]);
+        $stmt->execute([
+            $email,
+            $domain,
+            $contactName,
+            $company,
+            $roleTitle,
+            $phone,
+            $country,
+            $pillar,
+            $serviceName,
+            $status,
+            $priority,
+            $assignedTo,
+            $notes,
+            $cadenceStatus,
+            $leadId,
+        ]);
 
-        AdminCore::logAudit($currentUser['username'], 'LEAD_UPDATE', "LEAD#{$leadId}", "Estado -> {$status}");
-        AdminCore::jsonOk(['message' => 'Registro actualizado correctamente.']);
+        AdminCore::logAudit($currentUser['username'], 'LEAD_UPDATE', "LEAD#{$leadId}", "{$email} · Estado -> {$status}");
+        AdminCore::jsonOk([
+            'message' => 'Ficha del prospecto actualizada correctamente.',
+            'email' => $email,
+            'domain' => $domain,
+            'cadence_status' => $cadenceStatus,
+        ]);
     }
 
     if ($action === 'create_manual_lead') {

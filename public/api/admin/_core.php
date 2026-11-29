@@ -11,8 +11,8 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILE
 }
 
 class AdminCore {
-    public const CONSOLE_VERSION = '4.6.1';
-    public const CONSOLE_SOL_REF = 'SOL-0419';
+    public const CONSOLE_VERSION = '4.6.2';
+    public const CONSOLE_SOL_REF = 'SOL-0420';
     public const CONSOLE_RELEASE_DATE = '2026-11-29';
 
     private static ?PDO $pdo = null;
