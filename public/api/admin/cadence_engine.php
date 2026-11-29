@@ -62,10 +62,27 @@ if ($method === 'GET') {
             LIMIT 60
         ")->fetchAll();
 
+        $rt = KeystoneCadenceLib::getRuntimeState();
+        $lastCronRun = AdminCore::getSetting('last_cron_run') ?: null;
+        $nextGlobalSendEpoch = (int)($rt['next_global_send_at'] ?? 0);
+        $nextGlobalSendClt = null;
+        if ($nextGlobalSendEpoch > 0) {
+            $dtCl = new DateTime('@' . $nextGlobalSendEpoch);
+            $dtCl->setTimezone(new DateTimeZone('America/Santiago'));
+            $nextGlobalSendClt = $dtCl->format('Y-m-d H:i:s');
+        }
+
         AdminCore::jsonOk([
             'console_version' => AdminCore::CONSOLE_VERSION,
             'config' => $cfg,
             'stats' => $stats,
+            'runtime_state' => [
+                'last_sent_at' => $rt['last_sent_at'] ?? null,
+                'last_recipient' => $rt['last_recipient'] ?? null,
+                'next_global_send_at' => $nextGlobalSendEpoch,
+                'next_global_send_clt' => $nextGlobalSendClt,
+                'last_cron_run' => $lastCronRun,
+            ],
             'prospects' => $sampleLeads,
             'recent_dispatches' => $recentDispatches,
         ]);
@@ -124,7 +141,10 @@ if ($method === 'POST') {
                 ? strtolower(trim((string)$incoming['sender_email']))
                 : 'contacto@keystoneadvisors.cl',
             'sender_name' => trim((string)($incoming['sender_name'] ?? 'Rodrigo Díaz · Keystone Advisors')),
-            'daily_limit' => max(1, min(60, (int)($incoming['daily_limit'] ?? 15))),
+            'daily_limit' => max(1, min(60, (int)($incoming['daily_limit'] ?? 10))),
+            'min_jitter_minutes' => max(5, min(90, (int)($incoming['min_jitter_minutes'] ?? $current['min_jitter_minutes'] ?? 18))),
+            'max_jitter_minutes' => max(10, min(120, (int)($incoming['max_jitter_minutes'] ?? $current['max_jitter_minutes'] ?? 32))),
+            'domain_cooldown_hours' => max(1, min(168, (int)($incoming['domain_cooldown_hours'] ?? $current['domain_cooldown_hours'] ?? 48))),
             'delay_touch2_days' => max(1, min(21, (int)($incoming['delay_touch2_days'] ?? 4))),
             'delay_touch3_days' => max(1, min(30, (int)($incoming['delay_touch3_days'] ?? 5))),
             'include_pixel' => !empty($incoming['include_pixel']),

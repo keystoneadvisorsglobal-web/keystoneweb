@@ -434,8 +434,8 @@ export default function AdminConsoleClient() {
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string>("");
-  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.1");
-  const [consoleSol, setConsoleSol] = useState<string>("SOL-0419");
+  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.2");
+  const [consoleSol, setConsoleSol] = useState<string>("SOL-0420");
   const [googleSsoEnabled, setGoogleSsoEnabled] = useState<boolean>(true);
 
   // Login & 2FA Gate
@@ -945,12 +945,20 @@ export default function AdminConsoleClient() {
       await apiPost("/api/admin/leads.php", {
         action: "update_lead",
         id: selectedLead.id,
+        email: selectedLead.email,
+        contact_name: selectedLead.contact_name || "",
+        company: selectedLead.company || "",
+        role_title: selectedLead.role_title || "",
+        phone: selectedLead.phone || "",
+        country: selectedLead.country || "",
+        pillar: selectedLead.pillar || "",
+        service_name: selectedLead.service_name || "",
         status: selectedLead.status,
         priority: selectedLead.priority,
         assigned_to: selectedLead.assigned_to,
         notes: selectedLead.notes,
       });
-      notify(`Solicitud ${selectedLead.order_ref} actualizada.`);
+      notify(`Ficha ${selectedLead.order_ref} (${selectedLead.email}) actualizada.`);
       setSelectedLead(null);
       loadAllConsoleData(currentUser?.role);
     } catch (err) {
@@ -6153,10 +6161,10 @@ export default function AdminConsoleClient() {
                       style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
                       className="text-lg font-bold text-white mt-0.5 break-all"
                     >
-                      {selectedLead.email}
+                      {selectedLead.contact_name || selectedLead.email}
                     </h3>
                     <p className="text-xs text-white/50">
-                      {selectedLead.pillar} · {selectedLead.service_name}
+                      {selectedLead.company || selectedLead.domain || "Cuenta B2B"} · {selectedLead.pillar}
                     </p>
                   </div>
                   <button
@@ -6179,6 +6187,152 @@ export default function AdminConsoleClient() {
                   <span>Abrir Visor HTML & Secuencia 3 Toques (contacto@)</span>
                   <span>→</span>
                 </button>
+
+                {/* Ficha Maestra Editable del Prospecto (Correo, Contacto, Empresa, Servicio) */}
+                <div className="p-3.5 rounded-xl bg-white/[0.025] border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                      Datos de Contacto & Solución Objetivo
+                    </span>
+                    {selectedLead.email?.startsWith("pendiente-correo-") && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                        Correo Pendiente
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-white/60 mb-1">
+                      Correo Electrónico Corporativo
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedLead.email || ""}
+                      onChange={(e) =>
+                        setSelectedLead({
+                          ...selectedLead,
+                          email: e.target.value,
+                        })
+                      }
+                      placeholder="nombre@empresa.cl"
+                      className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-sky-400/30 focus:border-sky-400 text-xs font-mono text-white outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-white/55 mb-1">
+                        Nombre Contacto
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedLead.contact_name || ""}
+                        onChange={(e) =>
+                          setSelectedLead({
+                            ...selectedLead,
+                            contact_name: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: Jorge Oteiza"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-white/55 mb-1">
+                        Organización / Empresa
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedLead.company || ""}
+                        onChange={(e) =>
+                          setSelectedLead({
+                            ...selectedLead,
+                            company: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: KUVAZ SOLUTIONS"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-white/55 mb-1">
+                        Cargo / Rol
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedLead.role_title || ""}
+                        onChange={(e) =>
+                          setSelectedLead({
+                            ...selectedLead,
+                            role_title: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: Líder de Proyecto"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-white/55 mb-1">
+                        País / Teléfono
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedLead.country || ""}
+                        onChange={(e) =>
+                          setSelectedLead({
+                            ...selectedLead,
+                            country: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: Chile"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-white/55 mb-1">
+                        Pilar Estratégico
+                      </label>
+                      <select
+                        value={selectedLead.pillar || "Digital Core"}
+                        onChange={(e) =>
+                          setSelectedLead({
+                            ...selectedLead,
+                            pillar: e.target.value,
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                      >
+                        <option value="Digital Core">Digital Core</option>
+                        <option value="Cybersecurity">Cybersecurity</option>
+                        <option value="SaaS Products">SaaS Products</option>
+                        <option value="AI Engineering">AI Engineering</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-white/55 mb-1">
+                        Solución / Producto
+                      </label>
+                      <input
+                        type="text"
+                        value={selectedLead.service_name || ""}
+                        onChange={(e) =>
+                          setSelectedLead({
+                            ...selectedLead,
+                            service_name: e.target.value,
+                          })
+                        }
+                        placeholder="Ej: Fábrica de Software Offshore"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>

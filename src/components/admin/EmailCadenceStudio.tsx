@@ -41,6 +41,9 @@ interface CadenceConfig {
   sender_email: string;
   sender_name: string;
   daily_limit: number;
+  min_jitter_minutes?: number;
+  max_jitter_minutes?: number;
+  domain_cooldown_hours?: number;
   delay_touch2_days: number;
   delay_touch3_days: number;
   include_pixel: boolean;
@@ -52,6 +55,18 @@ interface CadenceConfig {
   touches: Record<string, TouchTemplate>;
   cross_sell_touches?: Record<string, TouchTemplate>;
   client_domain_rules?: ClientDomainRule[];
+}
+
+interface CadenceRuntimeState {
+  last_sent_at?: string | null;
+  last_recipient?: string | null;
+  next_global_send_at?: number;
+  next_global_send_clt?: string | null;
+  last_cron_run?: {
+    executed_at?: string;
+    actor?: string;
+    cadence_sent?: number;
+  } | null;
 }
 
 interface CadenceStats {
@@ -133,6 +148,9 @@ export default function EmailCadenceStudio({
   const [busy, setBusy] = useState<boolean>(false);
   const [config, setConfig] = useState<CadenceConfig | null>(null);
   const [stats, setStats] = useState<CadenceStats | null>(null);
+  const [runtimeState, setRuntimeState] = useState<CadenceRuntimeState | null>(
+    null
+  );
   const [prospects, setProspects] = useState<CadenceProspect[]>([]);
   const [dispatches, setDispatches] = useState<RecentDispatch[]>([]);
 
@@ -191,6 +209,9 @@ export default function EmailCadenceStudio({
         if (json.success) {
           setConfig(json.config as CadenceConfig);
           setStats(json.stats as CadenceStats);
+          if (json.runtime_state) {
+            setRuntimeState(json.runtime_state as CadenceRuntimeState);
+          }
           const list = (json.prospects || []) as CadenceProspect[];
           setProspects(list);
           setDispatches((json.recent_dispatches || []) as RecentDispatch[]);
@@ -425,12 +446,36 @@ export default function EmailCadenceStudio({
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-bold text-white">
-              Motor de Secuencia de 3 Toques (Día 1 · Día 4 · Día 9) + Visor & Editor HTML
+              Motor de Secuencia de 3 Toques (Días Hábiles Lun–Vie) + Visor & Editor HTML
             </h3>
             <p className="text-xs text-white/60 mt-0.5">
-              Goteo diario anti-spam (máx. {config.daily_limit}/día hábil Lun–Vie) y detención automática (Auto-Stop) al recibir respuesta en{" "}
+              Modo Humano 1-a-1: máx. 1 correo cada {config.min_jitter_minutes || 18}–{config.max_jitter_minutes || 32} min (Lun–Vie 09:00–17:59 CLT, tope {config.daily_limit}/día), cooldown {config.domain_cooldown_hours || 48}h por empresa y Auto-Stop al responder en{" "}
               <span className="text-sky-300 font-mono">{config.sender_email}</span>.
             </p>
+            <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px]">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-white/75">
+                Reloj Cron:{" "}
+                <strong className="text-emerald-300">
+                  {runtimeState?.last_cron_run?.executed_at
+                    ? `Activo (${runtimeState.last_cron_run.executed_at} UTC)`
+                    : "Esperando primer pulso"}
+                </strong>
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-white/75">
+                Cooldown Corporativo:{" "}
+                <strong className="text-sky-300">
+                  {config.domain_cooldown_hours || 48}h por @dominio
+                </strong>
+              </span>
+              {runtimeState?.next_global_send_clt && (
+                <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-white/75">
+                  Próxima ventana 1-a-1:{" "}
+                  <strong className="text-amber-300">
+                    {runtimeState.next_global_send_clt} CLT
+                  </strong>
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
