@@ -1,6 +1,6 @@
 <?php
 /**
- * Keystone Command Console v4.4 — Core Database, Auth, RBAC, TOTP 2FA, SMTP & WhatsApp Engine (SOL-0335 / SOL-0348 / SOL-0409)
+ * Keystone Command Console v4.5 — Core Database, Auth, RBAC, TOTP 2FA, SMTP & WhatsApp Engine (SOL-0335 / SOL-0348 / SOL-0409 / SOL-0411)
  */
 @ini_set('display_errors', '0');
 @ini_set('log_errors', '1');
@@ -214,11 +214,25 @@ class AdminCore {
             'keyhub_project_key' => "TEXT DEFAULT ''",
             'keyhub_synced_at' => "DATETIME",
             'updated_at' => "DATETIME",
+            'contact_name' => "TEXT DEFAULT ''",
+            'company' => "TEXT DEFAULT ''",
+            'role_title' => "TEXT DEFAULT ''",
+            'phone' => "TEXT DEFAULT ''",
+            'country' => "TEXT DEFAULT ''",
+            'lead_origin' => "TEXT DEFAULT 'INBOUND_WEB'",
+            'gclid' => "TEXT DEFAULT ''",
+            'li_fat_id' => "TEXT DEFAULT ''",
+            'utm_source' => "TEXT DEFAULT ''",
+            'utm_medium' => "TEXT DEFAULT ''",
+            'utm_campaign' => "TEXT DEFAULT ''",
+            'offline_conv_synced_at' => "DATETIME",
         ] as $cName => $cDef) {
             if (!in_array($cName, $leadCols, true)) {
                 $db->exec("ALTER TABLE micro_leads ADD COLUMN {$cName} {$cDef}");
             }
         }
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_micro_leads_origin ON micro_leads(lead_origin)");
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_micro_leads_email ON micro_leads(email)");
 
         // 4. Escaneos pasivos BEC
         $db->exec("CREATE TABLE IF NOT EXISTS bec_scans (
@@ -449,7 +463,7 @@ class AdminCore {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
 
-        // 14. Growth, Campañas Outbound & LinkedIn IA
+        // 14. Growth, Google Ads Search Studio, Campañas Outbound & LinkedIn IA (SOL-0411)
         $db->exec("CREATE TABLE IF NOT EXISTS growth_campaigns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             campaign_name TEXT NOT NULL,
@@ -463,6 +477,26 @@ class AdminCore {
             published_url TEXT DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
+
+        $grCols = array_column($db->query("PRAGMA table_info(growth_campaigns)")->fetchAll(), 'name');
+        foreach ([
+            'landing_url' => "TEXT DEFAULT ''",
+            'utm_url' => "TEXT DEFAULT ''",
+            'google_headlines_json' => "TEXT DEFAULT ''",
+            'google_descriptions_json' => "TEXT DEFAULT ''",
+            'google_keywords_json' => "TEXT DEFAULT ''",
+            'google_negatives_json' => "TEXT DEFAULT ''",
+            'google_sitelinks_json' => "TEXT DEFAULT ''",
+            'founder_linkedin_copy' => "TEXT DEFAULT ''",
+            'video_script_json' => "TEXT DEFAULT ''",
+            'banner_filename' => "TEXT DEFAULT ''",
+            'scheduled_at' => "DATETIME",
+            'external_campaign_id' => "TEXT DEFAULT ''",
+        ] as $cName => $cDef) {
+            if (!in_array($cName, $grCols, true)) {
+                $db->exec("ALTER TABLE growth_campaigns ADD COLUMN {$cName} {$cDef}");
+            }
+        }
 
         $rtCampCols = array_column($db->query("PRAGMA table_info(redteam_campaigns)")->fetchAll(), 'name');
         foreach ([
@@ -796,7 +830,56 @@ class AdminCore {
         $stmt->execute();
         $val = $stmt->fetchColumn();
         $decoded = $val ? json_decode((string)$val, true) : [];
-        return is_array($decoded) ? $decoded : [];
+        $cfg = is_array($decoded) ? $decoded : [];
+
+        // Enriquecer idempotentemente en modo solo lectura desde marketing_keystone.sqlite del servidor si aún no se han migrado tokens OAuth/IA (SOL-0411)
+        if (empty($cfg['_mkt_hydrated_v45'])) {
+            $mktFile = self::getPublicHtmlRoot() . '/data/marketing_keystone.sqlite';
+            if (is_readable($mktFile) && class_exists('SQLite3')) {
+                try {
+                    $roMkt = new SQLite3($mktFile, SQLITE3_OPEN_READONLY);
+                    $res = $roMkt->query("SELECT setting_key, setting_value FROM mkt_settings");
+                    $mktMap = [];
+                    while ($r = $res->fetchArray(SQLITE3_ASSOC)) {
+                        $mktMap[(string)$r['setting_key']] = (string)$r['setting_value'];
+                    }
+                    $roMkt->close();
+
+                    $syncKeys = [
+                        'google_ads_customer_id',
+                        'google_ads_account_name',
+                        'google_ads_account_email',
+                        'google_ads_client_id',
+                        'google_ads_client_secret',
+                        'google_ads_refresh_token',
+                        'google_ads_developer_token',
+                        'linkedin_access_token',
+                        'linkedin_org_urn',
+                        'groq_api_key',
+                        'google_ai_api_key',
+                        'cf_account_id',
+                        'cf_ai_token',
+                    ];
+                    foreach ($syncKeys as $sk) {
+                        if (empty($cfg[$sk]) && !empty($mktMap[$sk])) {
+                            $cfg[$sk] = $mktMap[$sk];
+                        }
+                    }
+                } catch (Throwable $e) {
+                    // continuar sin bloquear
+                }
+            }
+            if (empty($cfg['dmarc_rua_host'])) {
+                $cfg['dmarc_rua_host'] = str_replace('smtp.', 'imap.', (string)($cfg['smtp_host'] ?? 'imap.titan.email'));
+            }
+            if (empty($cfg['google_ads_customer_id'])) {
+                $cfg['google_ads_customer_id'] = '396-771-8344';
+            }
+            $cfg['_mkt_hydrated_v45'] = true;
+            self::saveSetting('notification_settings', $cfg, 'auto_hydrate_v45');
+        }
+
+        return $cfg;
     }
 
     public static function getSetting(string $key): ?array {
@@ -926,7 +1009,7 @@ class AdminCore {
                 'Date: ' . date('r'),
                 'MIME-Version: 1.0',
                 "Content-Type: multipart/mixed; boundary=\"{$boundary}\"",
-                'X-Mailer: Keystone-Console-v4.2',
+                'X-Mailer: Keystone-Console-v4.5',
             ];
             $safeFn = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $pdfFilename);
             $bodyMime = "--{$boundary}\r\n"
@@ -950,7 +1033,7 @@ class AdminCore {
                 'MIME-Version: 1.0',
                 'Content-Type: text/html; charset=UTF-8',
                 'Content-Transfer-Encoding: 8bit',
-                'X-Mailer: Keystone-Console-v4.2',
+                'X-Mailer: Keystone-Console-v4.5',
             ];
             $mime = implode("\r\n", $headers) . "\r\n\r\n" . $htmlBody . "\r\n.";
         }
