@@ -63,7 +63,8 @@ ServerSignature Off
 
   # 5. Aislamiento estricto de ambientes: impedir navegar /dev/ o /qa/ bajo el dominio de Producción (SOL-0414)
   RewriteCond %{HTTP_HOST} ^(www\.)?keystoneadvisors\.cl$ [NC]
-  RewriteRule ^(dev|qa)(/|$) / [R=301,L,NC]
+  RewriteCond %{REQUEST_URI} ^/(dev|qa)(/|$) [NC]
+  RewriteRule ^ / [R=301,L]
 
   # 5b. Coexistencia segura en Producción: respetar subplataformas autónomas vivas en Hostinger
   RewriteRule ^(keyhub|gateway|parcelas|paulina)(/|$) - [L,NC]
