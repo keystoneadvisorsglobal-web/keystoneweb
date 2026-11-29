@@ -155,6 +155,32 @@ class AdminCore {
         )");
         $db->exec("CREATE INDEX IF NOT EXISTS idx_rate_bucket_ip ON api_rate_limits(bucket, ip_hash, created_at)");
 
+        // 2b. Telemetría First-Party Anonimizada & Embudo Comercial Espacial v2 (SOL-0410)
+        $db->exec("CREATE TABLE IF NOT EXISTS site_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            event_name TEXT NOT NULL,
+            page_path TEXT DEFAULT '/',
+            chapter_label TEXT DEFAULT '',
+            card_id TEXT DEFAULT '',
+            card_title TEXT DEFAULT '',
+            cta_label TEXT DEFAULT '',
+            scroll_pct INTEGER DEFAULT 0,
+            duration_seconds INTEGER DEFAULT 0,
+            referrer_host TEXT DEFAULT '',
+            utm_source TEXT DEFAULT '',
+            utm_medium TEXT DEFAULT '',
+            utm_campaign TEXT DEFAULT '',
+            device_type TEXT DEFAULT 'Escritorio',
+            bot_name TEXT DEFAULT '',
+            country TEXT DEFAULT 'CL',
+            ip_hash TEXT DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_site_events_created ON site_events(created_at)");
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_site_events_session ON site_events(session_id)");
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_site_events_name ON site_events(event_name)");
+
         // 3. Micro-leads del sitio espacial + trazabilidad KeyHub
         $db->exec("CREATE TABLE IF NOT EXISTS micro_leads (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

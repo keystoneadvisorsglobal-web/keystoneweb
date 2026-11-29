@@ -25,6 +25,7 @@ import KeystoneLivingBrandV2 from "@/components/v2/KeystoneLivingBrandV2";
 import KeystoneSpatialTextNavV2 from "@/components/v2/KeystoneSpatialTextNavV2";
 import KeystonePartnersMarqueeV2 from "@/components/v2/KeystonePartnersMarqueeV2";
 import KeystoneLuminousTitleV2 from "@/components/v2/KeystoneLuminousTitleV2";
+import { emitKeystoneEvent } from "@/components/v2/KeystoneTelemetryAndConsent";
 import type { SpatialMenuItem } from "@/components/KeystoneSpatialTextNav";
 import {
   CYBER_THEMES_V2,
@@ -190,9 +191,18 @@ export default function HomePageV2() {
     setIsDissolved(true);
     setExpandedCardId(null);
     setCardError(null);
-  }, []);
+    const chLabel =
+      (siteConfig.chapters && siteConfig.chapters[activeChapterIdx]?.label) ||
+      `Capítulo ${activeChapterIdx}`;
+    emitKeystoneEvent("pillar_dissolve", { chapter_label: chLabel });
+  }, [activeChapterIdx, siteConfig.chapters]);
 
   useEffect(() => {
+    const chLabel =
+      (siteConfig.chapters && siteConfig.chapters[activeChapterIdx]?.label) ||
+      (activeChapterIdx === 0 ? "INICIO" : `Capítulo ${activeChapterIdx}`);
+    emitKeystoneEvent("chapter_view", { chapter_label: chLabel });
+
     if (prevChapterRef.current !== activeChapterIdx) {
       prevChapterRef.current = activeChapterIdx;
       setIsDissolved(false);
@@ -200,7 +210,7 @@ export default function HomePageV2() {
       setExpandedCardId(null);
       setCardError(null);
     }
-  }, [activeChapterIdx]);
+  }, [activeChapterIdx, siteConfig.chapters]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -320,10 +330,18 @@ export default function HomePageV2() {
     if (card.opensBecScanner) {
       setBecModalOpen(true);
       setBecError(null);
+      emitKeystoneEvent("bec_scan_open", {
+        card_id: card.id,
+        card_title: card.title,
+      });
       return;
     }
     setExpandedCardId(card.id);
     setCardError(null);
+    emitKeystoneEvent("card_expand", {
+      card_id: card.id,
+      card_title: card.title,
+    });
   };
 
   const handleRunBecScan = async (e: React.FormEvent) => {
@@ -442,6 +460,10 @@ export default function HomePageV2() {
           ...prev,
           [card.id]: { email: cleanEmail },
         }));
+        emitKeystoneEvent("lead_submit", {
+          card_id: card.id,
+          card_title: card.title,
+        });
         setExpandedCardId(null);
         setEmailInput("");
       }
