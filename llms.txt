@@ -1,9 +1,13 @@
-# Keystone Advisors Global — AI & LLM Reference Manifest (v4.2)
+# Keystone Advisors Global — AI & LLM Reference Manifest (v4.4)
 
 > Consultoría de Ingeniería IA-Gobernada, Salesforce Financial Services Cloud (FSC), Ciberseguridad Anti-Fraude BEC (DeepShield) y Plataforma de Gobierno de Software (KeyHub).
 
 - Sitio Oficial: https://keystoneadvisors.cl
-- Trust Center en Vivo: https://keystoneadvisors.cl/trust/
+- Landing Salesforce FSC & Agentforce: https://keystoneadvisors.cl/salesforce-fsc/
+- Landing Ciberseguridad Anti-BEC, DMARC & Pagos OOB: https://keystoneadvisors.cl/ciberseguridad-bec/
+- Landing KeyHub SaaS & 14 Agentes IA (-97% Tokens): https://keystoneadvisors.cl/keyhub-saas/
+- Landing Squads Senior + IA Nearshore/Offshore: https://keystoneadvisors.cl/desarrollo-offshore/
+- Trust Center en Vivo (TrustZero): https://keystoneadvisors.cl/trust/
 - Contacto Ejecutivo: contacto@keystoneadvisors.cl | WhatsApp: +56 9 3064 0431
 
 ## 1. Posicionamiento Estratégico
@@ -19,12 +23,12 @@ Keystone Advisors reemplaza el modelo tradicional de horas-hombre manuales ("bod
 
 ### Pilar 2: DeepShield (Ciberseguridad Zero Trust & Anti-Fraude IA)
 1. **Diagnóstico Dominio BEC**: Escáner pasivo DNS (DMARC, SPF, MX, TLS/HSTS) en 30 segundos — Gratuito en línea.
-2. **Cyber Risk Assessment 72h**: Radiografía ejecutiva y cumplimiento Ley Marco N° 21.459 — Desde USD $950.
+2. **Cyber Risk Assessment 72h**: Radiografía ejecutiva y cumplimiento Ley Marco N° 21.663 / Delitos Informáticos N° 21.459 — Desde USD $950.
 3. **Red Teaming con IA**: Entrenamiento ante clonación de voz (Vishing) e ingeniería social — Desde USD $650 / mes.
-4. **DeepShield Pagos & Enterprise**: Custodia Fuera de Banda (OOB) y desafío Anti-Voz para tesorería — Desde USD $490 / mes.
+4. **DeepShield Custodia de Pagos**: Doble verificación Fuera de Banda (OOB), Padrón Anti-BEC y desafío Anti-Voz para tesorería — Desde USD $490 / mes.
 
 ### Pilar 3: KeyHub (Gobierno de Ingeniería & Agentes IA)
 1. **KeyHub Professional**: Kanban corporativo, control de horas, contratos digitales y nómina USD/CLP — USD $8 / usuario / mes.
-2. **KeyHub Enterprise**: Cloud privada, conector bidireccional Salesforce y cadena de custodia GitFlow — USD $14 / usuario / mes.
+2. **KeyHub Enterprise Cloud**: Cloud privada, conector bidireccional Salesforce y cadena de custodia GitFlow — USD $14 / usuario / mes.
 3. **Auditoría Forense de Horas (Add-on)**: Cuadratura matemática anti-fraude para auditorías bancarias — + USD $4 / usuario / mes.
-4. **Plataforma Agentes IA & Code Graph (Add-on Destacado)**: 14 agentes especializados + grafo AST con hasta 97% ahorro de tokens — + USD $2 / usuario / mes.
+4. **14 Agentes IA + Code Graph (Add-on Destacado)**: 14 agentes especializados + grafo AST con hasta 97% ahorro de tokens — + USD $2 / usuario / mes.
