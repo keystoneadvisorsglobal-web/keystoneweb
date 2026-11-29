@@ -1,5 +1,5 @@
 # ==============================================================================
-# Keystone Advisors Global — Hardened Perimeter, WAF & Canonical Routing (SOL-0409)
+# Keystone Advisors Global — Hardened Perimeter, WAF & Canonical Routing (SOL-0409 / SOL-0414)
 # Multi-Environment Ready: DEV (dev.) | QA (qa.) | PROD (keystoneadvisors.cl)
 # ==============================================================================
 DirectoryIndex index.html index.php
@@ -10,8 +10,12 @@ ServerSignature Off
   CacheLookup off
 </IfModule>
 
-# 1. Bloqueo estricto de archivos sensibles, bases de datos, backups, comprimidos y scripts internos
-<FilesMatch "(\.(sqlite|sqlite3|db|log|env|bak|ini|sql|sh|md|tar|gz|zip)|^\._.*|^_.*\.php)$">
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Host "^(dev|qa)\.keystoneadvisors\.cl$" KS_STAGING_ENV=1
+</IfModule>
+
+# 1. Bloqueo estricto de archivos sensibles, bases de datos, backups, comprimidos y scripts internos/servicios
+<FilesMatch "(\.(sqlite|sqlite3|db|log|env|bak|ini|sql|sh|md|tar|gz|zip)|^\._.*|^_.*\.php|Service\.php)$">
   Require all denied
 </FilesMatch>
 
@@ -26,9 +30,12 @@ ServerSignature Off
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-XSS-Protection "1; mode=block"
+  Header always set X-Permitted-Cross-Domain-Policies "none"
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), vr=(), interest-cohort=()"
   Header always set Content-Security-Policy "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com https: data:; connect-src 'self' https:; frame-src 'self' blob: data: https://accounts.google.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; object-src 'none';"
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive" env=KS_STAGING_ENV
 
   <FilesMatch "\.(html|htm)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
@@ -45,16 +52,21 @@ ServerSignature Off
   RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|wpscan|nuclei|acunetix|dirbuster|havij|zmeu|masscan|nessus|openvas|gobuster|ffuf|nmap) [NC]
   RewriteRule ^ - [F,L]
 
-  # 4. Bloquear acceso HTTP a carpetas internas de código/datos, librerías, ocultos, residuos macOS y PHP internos (_*.php)
+  # 4. Bloquear acceso HTTP a carpetas internas de código/datos, librerías, ocultos, residuos macOS y clases PHP internas (_*.php / *Service.php)
   RewriteRule ^(data|database|tmp_upload|dev_leads_data|qa_leads_data|prod_leads_data|src|public|lib|node_modules)/ - [F,L,NC]
   RewriteRule (^|/)\.(?!well-known) - [F,L]
   RewriteRule (^|/)\._ - [F,L]
   RewriteRule (^|/)_[^/]+\.php$ - [F,L,NC]
+  RewriteRule Service\.php$ - [F,L,NC]
   RewriteRule \.(sqlite|sqlite3|db|log|env|bak|ini|sql|sh|md|tar|gz|zip)$ - [F,L,NC]
   RewriteRule ^(package(-lock)?\.json|tsconfig\.json|tailwind\.config\.ts|next\.config\.mjs|postcss\.config\.mjs|deploy-dev\.sh)$ - [F,L,NC]
 
-  # 5. Coexistencia segura en Producción: respetar subplataformas y subdominios autónomos vivos en Hostinger
-  RewriteRule ^(keyhub|gateway|parcelas|paulina|dev|qa)(/|$) - [L,NC]
+  # 5. Aislamiento estricto de ambientes: impedir navegar /dev/ o /qa/ bajo el dominio de Producción (SOL-0414)
+  RewriteCond %{HTTP_HOST} ^(www\.)?keystoneadvisors\.cl$ [NC]
+  RewriteRule ^(dev|qa)(/|$) / [R=301,L,NC]
+
+  # 5b. Coexistencia segura en Producción: respetar subplataformas autónomas vivas en Hostinger
+  RewriteRule ^(keyhub|gateway|parcelas|paulina)(/|$) - [L,NC]
 
   # 6. Neutralizar sondeos residuales a WordPress legacy y redirigir alias históricos / versiones previas
   RewriteRule ^(wp-login|wp-admin|wp-content|wp-includes|xmlrpc\.php) / [R=301,L,NC]

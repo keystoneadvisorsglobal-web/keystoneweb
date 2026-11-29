@@ -123,6 +123,7 @@ if (isset($_GET['code'])) {
 
     @session_regenerate_id(true);
     $_SESSION['csrf_token'] = bin2hex(random_bytes(24));
+    $_SESSION['ks_last_activity'] = time();
     $db->prepare("UPDATE admin_users SET last_login = CURRENT_TIMESTAMP WHERE id = ?")->execute([$userRow['id']]);
 
     $_SESSION['ks_admin_user'] = [

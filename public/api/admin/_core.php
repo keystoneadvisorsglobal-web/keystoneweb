@@ -82,8 +82,9 @@ class AdminCore {
             $dataDir = $root . '/prod_leads_data';
         }
         if (!is_dir($dataDir)) {
-            @mkdir($dataDir, 0750, true);
+            @mkdir($dataDir, 0700, true);
         }
+        @chmod($dataDir, 0700);
         $htFile = $dataDir . '/.htaccess';
         if (!is_file($htFile)) {
             @file_put_contents($htFile, "Require all denied\nDeny from all\n");
@@ -98,6 +99,13 @@ class AdminCore {
 
         $dbPath = self::getDataDir() . '/spatial_leads.sqlite';
         $pdo = new PDO('sqlite:' . $dbPath);
+        @chmod($dbPath, 0600);
+        if (is_file($dbPath . '-wal')) {
+            @chmod($dbPath . '-wal', 0600);
+        }
+        if (is_file($dbPath . '-shm')) {
+            @chmod($dbPath . '-shm', 0600);
+        }
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $pdo->exec('PRAGMA journal_mode = WAL;');
@@ -787,14 +795,14 @@ class AdminCore {
                 'sales_alert_email' => 'contacto@keystoneadvisors.cl',
                 'send_prospect_autoresponder' => true,
                 'whatsapp_enabled' => true,
-                'whatsapp_gateway_url' => 'http://5.183.9.148:8080',
-                'whatsapp_api_key' => '04e9aeffff588f410c0be3bba26d6075de9d47360b134d98635ea3c71b03fdde',
+                'whatsapp_gateway_url' => (string)(getenv('KS_WHATSAPP_GATEWAY_URL') ?: ''),
+                'whatsapp_api_key' => (string)(getenv('KS_WHATSAPP_API_KEY') ?: ''),
                 'whatsapp_instance' => 'keystone-general',
                 'whatsapp_alert_phone' => '56930640431',
                 'google_sso_enabled' => true,
                 'google_allowed_domain' => 'keystoneadvisors.cl',
-                'google_client_id' => '36671885786-e2lok6cv5a8rpakvudrko9u0rsh78248.apps.googleusercontent.com',
-                'google_client_secret' => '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',
+                'google_client_id' => (string)(getenv('KS_GOOGLE_CLIENT_ID') ?: '36671885786-e2lok6cv5a8rpakvudrko9u0rsh78248.apps.googleusercontent.com'),
+                'google_client_secret' => (string)(getenv('KS_GOOGLE_CLIENT_SECRET') ?: ''),
             ];
 
             // Heredar credenciales SMTP existentes en el servidor si están disponibles
@@ -1328,6 +1336,16 @@ class AdminCore {
         if (empty($_SESSION['ks_admin_user'])) {
             self::jsonError('Sesión no autenticada o expirada.', 401);
         }
+
+        // Expiración automática de sesión por inactividad (2 horas — SOL-0414)
+        $now = time();
+        if (!empty($_SESSION['ks_last_activity']) && ($now - (int)$_SESSION['ks_last_activity']) > 7200) {
+            $_SESSION = [];
+            @session_destroy();
+            self::jsonError('Sesión cerrada automáticamente por inactividad (Zero-Trust Timeout).', 401);
+        }
+        $_SESSION['ks_last_activity'] = $now;
+
         $user = $_SESSION['ks_admin_user'];
         $role = $user['role'] ?? 'comercial';
         if ($role !== 'superadmin' && !in_array($role, $allowedRoles, true)) {

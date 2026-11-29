@@ -643,7 +643,7 @@ export default function AdminConsoleClient() {
     sales_alert_email: "contacto@keystoneadvisors.cl",
     send_prospect_autoresponder: true,
     whatsapp_enabled: true,
-    whatsapp_gateway_url: "http://5.183.9.148:8080",
+    whatsapp_gateway_url: "",
     whatsapp_api_key: "",
     whatsapp_instance: "keystone-general",
     whatsapp_alert_phone: "56930640431",
