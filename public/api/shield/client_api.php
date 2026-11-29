@@ -156,8 +156,9 @@ if ($method === 'GET') {
 
     // 3. Telemetría inocua de ejercicio ético de concientización (/shield/rt/?t=...) y píxel 1x1
     if ($action === 'rt_pixel') {
+        AdminCore::checkRateLimit('rt_public_hit', 45, 300);
         $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($_GET['t'] ?? ''));
-        if ($tok !== '' && $tok !== 'demo') {
+        if ($tok !== '' && $tok !== 'demo' && strlen($tok) <= 64) {
             $upd = $db->prepare("
                 UPDATE redteam_targets
                 SET status = CASE WHEN status IN ('PENDING', 'SENT') THEN 'OPENED' ELSE status END,
@@ -173,6 +174,7 @@ if ($method === 'GET') {
     }
 
     if ($action === 'rt_telemetry') {
+        AdminCore::checkRateLimit('rt_public_hit', 45, 300);
         $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($_GET['t'] ?? 'demo'));
         $companyName = '';
         $alreadyReported = false;
@@ -265,8 +267,9 @@ if ($method === 'POST') {
 
     // Confirmación positiva de cápsula de concientización / reporte al SOC desde /shield/rt/
     if ($action === 'rt_report_drill') {
+        AdminCore::checkRateLimit('rt_public_hit', 30, 300);
         $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($body['token'] ?? ''));
-        if ($tok !== '' && $tok !== 'demo') {
+        if ($tok !== '' && $tok !== 'demo' && strlen($tok) <= 64) {
             $upd = $db->prepare("
                 UPDATE redteam_targets
                 SET status = 'REPORTED',

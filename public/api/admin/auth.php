@@ -65,17 +65,22 @@ if ($method === 'POST') {
     // -------------------------------------------------------------------------
     if ($action === 'login') {
         $db->exec("DELETE FROM login_attempts WHERE attempted_at < datetime('now', '-15 minutes')");
-        $chk = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip_address = ?");
-        $chk->execute([$ip]);
-        if ((int)$chk->fetchColumn() >= 8) {
-            AdminCore::jsonError('Demasiados intentos fallidos. Espere 15 minutos por protección Zero Trust.', 429);
-        }
 
         $username = trim((string)($body['username'] ?? ''));
         $password = (string)($body['password'] ?? '');
 
         if ($username === '' || $password === '') {
             AdminCore::jsonError('Ingrese usuario y contraseña ejecutiva.', 422);
+        }
+
+        // Protección dual contra fuerza bruta: por IP (>=8) y por cuenta objetivo (>=10) contra botnets rotativas (SOL-0414)
+        $chk = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip_address = ?");
+        $chk->execute([$ip]);
+        $chkAcct = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE LOWER(username) = LOWER(?)");
+        $chkAcct->execute([$username]);
+        if ((int)$chk->fetchColumn() >= 8 || (int)$chkAcct->fetchColumn() >= 10) {
+            AdminCore::logAudit($username, 'AUTH_LOCKOUT', $username, 'Bloqueo preventivo anti-fuerza bruta (15 min)');
+            AdminCore::jsonError('Demasiados intentos fallidos. Espere 15 minutos por protección Zero Trust.', 429);
         }
 
         $stmt = $db->prepare("
@@ -118,6 +123,7 @@ if ($method === 'POST') {
         unset($_SESSION['ks_pending_2fa_uid']);
         @session_regenerate_id(true);
         $_SESSION['csrf_token'] = bin2hex(random_bytes(24));
+        $_SESSION['ks_last_activity'] = time();
 
         $upd = $db->prepare("UPDATE admin_users SET last_login = CURRENT_TIMESTAMP WHERE id = ?");
         $upd->execute([$row['id']]);
@@ -171,6 +177,7 @@ if ($method === 'POST') {
         unset($_SESSION['ks_pending_2fa_uid']);
         @session_regenerate_id(true);
         $_SESSION['csrf_token'] = bin2hex(random_bytes(24));
+        $_SESSION['ks_last_activity'] = time();
 
         $db->prepare("UPDATE admin_users SET last_login = CURRENT_TIMESTAMP WHERE id = ?")->execute([$row['id']]);
 
@@ -260,8 +267,12 @@ if ($method === 'POST') {
         $role = in_array($body['role'] ?? '', ['superadmin', 'comercial', 'secops'], true) ? $body['role'] : 'comercial';
         $password = (string)($body['password'] ?? '');
 
-        if (strlen($username) < 3 || strlen($password) < 8) {
-            AdminCore::jsonError('El usuario requiere mín. 3 caracteres y la clave mín. 8 caracteres.', 422);
+        $strongPass = strlen($password) >= 10
+            && preg_match('/[A-Z]/', $password)
+            && preg_match('/[a-z]/', $password)
+            && preg_match('/[0-9]/', $password);
+        if (strlen($username) < 3 || !$strongPass) {
+            AdminCore::jsonError('El usuario requiere mín. 3 caracteres y la clave mín. 10 caracteres con mayúsculas, minúsculas y números.', 422);
         }
 
         $exists = $db->prepare("SELECT COUNT(*) FROM admin_users WHERE username = ?");
@@ -292,8 +303,12 @@ if ($method === 'POST') {
     if ($action === 'reset_password') {
         $targetId = (int)($body['user_id'] ?? 0);
         $newPass = (string)($body['new_password'] ?? '');
-        if ($targetId <= 0 || strlen($newPass) < 8) {
-            AdminCore::jsonError('La nueva contraseña debe tener al menos 8 caracteres.', 422);
+        $strongPass = strlen($newPass) >= 10
+            && preg_match('/[A-Z]/', $newPass)
+            && preg_match('/[a-z]/', $newPass)
+            && preg_match('/[0-9]/', $newPass);
+        if ($targetId <= 0 || !$strongPass) {
+            AdminCore::jsonError('La nueva contraseña debe tener al menos 10 caracteres e incluir mayúsculas, minúsculas y números.', 422);
         }
         $hash = password_hash($newPass, PASSWORD_BCRYPT);
         $upd = $db->prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?");
