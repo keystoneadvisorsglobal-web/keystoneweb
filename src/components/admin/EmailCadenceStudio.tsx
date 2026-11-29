@@ -15,13 +15,25 @@ import {
   Users,
   Sparkles,
   ExternalLink,
+  ShieldCheck,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 interface TouchTemplate {
   label: string;
+  landing_slug?: string;
   subject: string;
   body: string;
   cta_text: string;
+}
+
+interface ClientDomainRule {
+  domain: string;
+  client_name: string;
+  excluded_pillars: string[];
+  mode: "CROSS_SELL_CLIENT" | "BLOCK_ALL";
+  note?: string;
 }
 
 interface CadenceConfig {
@@ -38,6 +50,8 @@ interface CadenceConfig {
     sapphire_briefing: string;
   };
   touches: Record<string, TouchTemplate>;
+  cross_sell_touches?: Record<string, TouchTemplate>;
+  client_domain_rules?: ClientDomainRule[];
 }
 
 interface CadenceStats {
@@ -98,6 +112,9 @@ interface PreviewResult {
   body_text: string;
   cta_url: string;
   landing_slug: string;
+  is_existing_client?: boolean;
+  client_rule_mode?: string | null;
+  client_rule_note?: string | null;
   html: string;
 }
 
@@ -134,6 +151,13 @@ export default function EmailCadenceStudio({
   const [enrichEmailMap, setEnrichEmailMap] = useState<Record<number, string>>(
     {}
   );
+  const [newRuleDomain, setNewRuleDomain] = useState<string>("");
+  const [newRuleName, setNewRuleName] = useState<string>("");
+  const [newRuleExcluded, setNewRuleExcluded] =
+    useState<string>("Salesforce FSC");
+  const [newRuleMode, setNewRuleMode] = useState<
+    "CROSS_SELL_CLIENT" | "BLOCK_ALL"
+  >("CROSS_SELL_CLIENT");
 
   const apiPost = useCallback(
     async (payload: Record<string, unknown>) => {
@@ -359,7 +383,27 @@ export default function EmailCadenceStudio({
   }
 
   const activeTouchKey = String(selectedTouch);
-  const currentTouchTpl = config.touches[activeTouchKey] || config.touches["1"];
+  const selectedProspectObj = prospects.find((p) => p.id === selectedLeadId);
+  const clientRules = config.client_domain_rules || [];
+  const matchedClientRule = selectedProspectObj
+    ? clientRules.find((r) => {
+        const d = r.domain.toLowerCase().trim();
+        const pd = (selectedProspectObj.domain || "").toLowerCase().trim();
+        const ed = (selectedProspectObj.email.split("@")[1] || "")
+          .toLowerCase()
+          .trim();
+        return d !== "" && (pd === d || ed === d || pd.endsWith("." + d));
+      })
+    : undefined;
+  const editingCrossSell = Boolean(
+    matchedClientRule && matchedClientRule.mode === "CROSS_SELL_CLIENT"
+  );
+  const activeTouchesDict =
+    editingCrossSell && config.cross_sell_touches
+      ? config.cross_sell_touches
+      : config.touches;
+  const currentTouchTpl =
+    activeTouchesDict[activeTouchKey] || activeTouchesDict["1"];
   const activeStyleKey = config.active_style || "executive_letter";
   const missingEmailProspects = prospects.filter((p) =>
     p.email.startsWith("pendiente-correo-")
@@ -625,6 +669,18 @@ export default function EmailCadenceStudio({
 
           {/* Edición de Asunto, Cuerpo y Botón del Toque Seleccionado */}
           <div className="space-y-2.5 pt-2 border-t border-white/10">
+            {editingCrossSell && matchedClientRule && (
+              <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] text-emerald-200 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                <div>
+                  <strong>
+                    Modo Socio Activo (@{matchedClientRule.domain}):
+                  </strong>{" "}
+                  Excluye {matchedClientRule.excluded_pillars.join(", ")} y aplica el{" "}
+                  <strong>Track Cross-Sell de Otros Productos</strong>.
+                </div>
+              </div>
+            )}
             <div className="text-[11px] text-white/50">
               Variables disponibles:{" "}
               <code className="text-sky-300">
@@ -638,18 +694,31 @@ export default function EmailCadenceStudio({
               <input
                 type="text"
                 value={currentTouchTpl.subject}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    touches: {
-                      ...config.touches,
-                      [activeTouchKey]: {
-                        ...currentTouchTpl,
-                        subject: e.target.value,
+                onChange={(e) => {
+                  if (editingCrossSell && config.cross_sell_touches) {
+                    setConfig({
+                      ...config,
+                      cross_sell_touches: {
+                        ...config.cross_sell_touches,
+                        [activeTouchKey]: {
+                          ...currentTouchTpl,
+                          subject: e.target.value,
+                        },
                       },
-                    },
-                  })
-                }
+                    });
+                  } else {
+                    setConfig({
+                      ...config,
+                      touches: {
+                        ...config.touches,
+                        [activeTouchKey]: {
+                          ...currentTouchTpl,
+                          subject: e.target.value,
+                        },
+                      },
+                    });
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white"
               />
             </div>
@@ -661,18 +730,31 @@ export default function EmailCadenceStudio({
               <textarea
                 rows={6}
                 value={currentTouchTpl.body}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    touches: {
-                      ...config.touches,
-                      [activeTouchKey]: {
-                        ...currentTouchTpl,
-                        body: e.target.value,
+                onChange={(e) => {
+                  if (editingCrossSell && config.cross_sell_touches) {
+                    setConfig({
+                      ...config,
+                      cross_sell_touches: {
+                        ...config.cross_sell_touches,
+                        [activeTouchKey]: {
+                          ...currentTouchTpl,
+                          body: e.target.value,
+                        },
                       },
-                    },
-                  })
-                }
+                    });
+                  } else {
+                    setConfig({
+                      ...config,
+                      touches: {
+                        ...config.touches,
+                        [activeTouchKey]: {
+                          ...currentTouchTpl,
+                          body: e.target.value,
+                        },
+                      },
+                    });
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white leading-relaxed"
               />
             </div>
@@ -684,18 +766,31 @@ export default function EmailCadenceStudio({
               <input
                 type="text"
                 value={currentTouchTpl.cta_text}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    touches: {
-                      ...config.touches,
-                      [activeTouchKey]: {
-                        ...currentTouchTpl,
-                        cta_text: e.target.value,
+                onChange={(e) => {
+                  if (editingCrossSell && config.cross_sell_touches) {
+                    setConfig({
+                      ...config,
+                      cross_sell_touches: {
+                        ...config.cross_sell_touches,
+                        [activeTouchKey]: {
+                          ...currentTouchTpl,
+                          cta_text: e.target.value,
+                        },
                       },
-                    },
-                  })
-                }
+                    });
+                  } else {
+                    setConfig({
+                      ...config,
+                      touches: {
+                        ...config.touches,
+                        [activeTouchKey]: {
+                          ...currentTouchTpl,
+                          cta_text: e.target.value,
+                        },
+                      },
+                    });
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white"
               />
             </div>
@@ -767,7 +862,13 @@ export default function EmailCadenceStudio({
 
             {/* Metadatos del sobre SMTP */}
             {preview && (
-              <div className="p-3 rounded-xl bg-[#080B11] border border-white/10 text-xs space-y-1">
+              <div className="p-3 rounded-xl bg-[#080B11] border border-white/10 text-xs space-y-1.5">
+                {preview.client_rule_note && (
+                  <div className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>{preview.client_rule_note}</span>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-between gap-2">
                   <span className="text-white/50">
                     De:{" "}
@@ -881,6 +982,135 @@ export default function EmailCadenceStudio({
               <span>Enviar Toque {selectedTouch}/3 a Prospecto</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* 2B. REGLAS ANTI-COLISIÓN DE CLIENTES ACTIVOS POR DOMINIO (EXCLUSIÓN DE PRODUCTOS YA IMPLEMENTADOS — SOL-0419) */}
+      <div className="rounded-2xl bg-[#0D121C] border border-emerald-400/25 p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4" />
+              <span>
+                Reglas de Clientes Activos & Exclusión de Productos Contratados ({clientRules.length})
+              </span>
+            </h4>
+            <p className="text-xs text-white/55 mt-0.5">
+              Impide enviar ofertas de servicios que ya implementamos en un cliente (ej.{" "}
+              <code className="text-sky-300">@bv.com.do</code> excluye{" "}
+              <strong>Salesforce FSC</strong> y redirige sus 3 toques a{" "}
+              <strong>DeepShield, KeyHub SaaS y Squads otros sistemas</strong> con tono de socio actual).
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {clientRules.map((rule, idx) => (
+            <div
+              key={rule.domain + idx}
+              className="p-3 rounded-xl bg-[#080B11] border border-white/10 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-emerald-300">
+                    @{rule.domain}
+                  </span>
+                  <span>· {rule.client_name}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      rule.mode === "CROSS_SELL_CLIENT"
+                        ? "bg-sky-500/20 text-sky-300"
+                        : "bg-rose-500/20 text-rose-300"
+                    }`}
+                  >
+                    {rule.mode === "CROSS_SELL_CLIENT"
+                      ? "CROSS-SELL OTROS PILARES"
+                      : "BLOQUEAR ENVÍOS"}
+                  </span>
+                </div>
+                <div className="text-[11px] text-white/55 mt-0.5">
+                  Excluye: <strong>{rule.excluded_pillars.join(", ")}</strong>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = clientRules.filter((_, i) => i !== idx);
+                  handleSaveConfig({ ...config, client_domain_rules: next });
+                }}
+                className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-rose-500/20 text-white/45 hover:text-rose-300 shrink-0"
+                title="Eliminar regla"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            placeholder="dominiocliente.com"
+            value={newRuleDomain}
+            onChange={(e) => setNewRuleDomain(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white font-mono w-44"
+          />
+          <input
+            type="text"
+            placeholder="Nombre Cliente"
+            value={newRuleName}
+            onChange={(e) => setNewRuleName(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white w-44"
+          />
+          <input
+            type="text"
+            placeholder="Servicio ya contratado (ej. Salesforce FSC)"
+            value={newRuleExcluded}
+            onChange={(e) => setNewRuleExcluded(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white flex-1 min-w-[180px]"
+          />
+          <select
+            value={newRuleMode}
+            onChange={(e) =>
+              setNewRuleMode(
+                e.target.value as "CROSS_SELL_CLIENT" | "BLOCK_ALL"
+              )
+            }
+            className="px-3 py-1.5 rounded-xl bg-[#080B11] border border-white/15 text-xs text-white"
+          >
+            <option value="CROSS_SELL_CLIENT">
+              Track Cross-Sell Otros Productos
+            </option>
+            <option value="BLOCK_ALL">Pausar / Bloquear Dominio</option>
+          </select>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const cleanDom = newRuleDomain
+                .toLowerCase()
+                .replace(/^@/, "")
+                .trim();
+              if (!cleanDom) return;
+              const nextRules: ClientDomainRule[] = [
+                ...clientRules.filter((r) => r.domain !== cleanDom),
+                {
+                  domain: cleanDom,
+                  client_name: newRuleName.trim() || cleanDom,
+                  excluded_pillars: [newRuleExcluded.trim() || "Salesforce FSC"],
+                  mode: newRuleMode,
+                },
+              ];
+              setNewRuleDomain("");
+              setNewRuleName("");
+              handleSaveConfig({ ...config, client_domain_rules: nextRules });
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#020617] text-xs font-bold flex items-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Agregar Regla</span>
+          </button>
         </div>
       </div>
 
