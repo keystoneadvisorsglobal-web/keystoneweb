@@ -157,7 +157,7 @@ if ($method === 'POST') {
             }
 
             $qReq = $ro->query("SELECT * FROM requests ORDER BY id ASC LIMIT 2000");
-            $chkReq = $db->prepare("SELECT COUNT(*) FROM micro_leads WHERE LOWER(email) = LOWER(?) AND lead_origin = ?");
+            $chkReq = $db->prepare("SELECT COUNT(*) FROM micro_leads WHERE order_ref = ?");
             $insReq = $db->prepare("
                 INSERT INTO micro_leads (
                     order_ref, action, email, domain, pillar, service_name,
@@ -167,16 +167,21 @@ if ($method === 'POST') {
             ");
 
             while ($row = $qReq->fetchArray(SQLITE3_ASSOC)) {
-                $em = strtolower(trim((string)($row['email'] ?? '')));
-                if ($em === '' || strpos($em, '@') === false) continue;
-
+                $idStr = (string)($row['id'] ?? '');
                 $reqType = strtolower(trim((string)($row['type'] ?? 'prospect_b2b')));
                 $origin = ($reqType === 'prospect_b2b') ? 'OUTBOUND_PROSPECT' : 'INBOUND_WEB';
+                $ref = ($origin === 'OUTBOUND_PROSPECT' ? 'KS-B2B-' : 'KS-LEG-') . str_pad($idStr ?: (string)rand(100, 999), 4, '0', STR_PAD_LEFT);
 
-                $chkReq->execute([$em, $origin]);
+                $chkReq->execute([$ref]);
                 if ((int)$chkReq->fetchColumn() > 0) continue;
 
-                $idStr = (string)($row['id'] ?? '');
+                $em = strtolower(trim((string)($row['email'] ?? '')));
+                $dom = ($em !== '' && strpos($em, '@') !== false)
+                    ? strtolower(substr(strrchr($em, '@'), 1))
+                    : '';
+                if ($em === '') {
+                    $em = 'pendiente-correo-' . $idStr . '@prospeccion-linkedin.b2b';
+                }
                 $ls = $statusMap[$idStr] ?? ($statusMap['req_' . $idStr] ?? []);
                 $rawSt = strtoupper(trim((string)($ls['status'] ?? 'NUEVO')));
 
@@ -188,7 +193,6 @@ if ($method === 'POST') {
                     $mappedStatus = $rawSt;
                 }
 
-                $dom = strtolower(substr(strrchr($em, '@'), 1));
                 $srv = trim((string)($row['service'] ?? 'Consultoría Ejecutiva'));
                 $pillar = 'Digital Core';
                 if (stripos($srv, 'Ciberseguridad') !== false || stripos($srv, 'DMARC') !== false || stripos($srv, 'BEC') !== false || stripos($srv, 'DeepShield') !== false) {
@@ -197,7 +201,6 @@ if ($method === 'POST') {
                     $pillar = 'KeyHub';
                 }
 
-                $ref = ($origin === 'OUTBOUND_PROSPECT' ? 'KS-B2B-' : 'KS-LEG-') . str_pad($idStr ?: (string)rand(100, 999), 4, '0', STR_PAD_LEFT);
                 $cName = trim((string)($row['name'] ?? ''));
                 $comp = trim((string)($row['company'] ?? ''));
                 $role = trim((string)($row['product_name'] ?? ''));
