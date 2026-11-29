@@ -113,6 +113,9 @@ interface MicroLeadRow {
   ip_address: string | null;
   created_at: string;
   updated_at: string | null;
+  cadence_status?: string;
+  cadence_step?: number;
+  last_dispatch_status?: string | null;
   latest_bec_score: number | null;
   latest_dmarc: string | null;
 }
@@ -431,6 +434,8 @@ export default function AdminConsoleClient() {
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string>("");
+  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.0");
+  const [consoleSol, setConsoleSol] = useState<string>("SOL-0418");
   const [googleSsoEnabled, setGoogleSsoEnabled] = useState<boolean>(true);
 
   // Login & 2FA Gate
@@ -857,6 +862,8 @@ export default function AdminConsoleClient() {
       .then((r) => r.json())
       .then((data) => {
         if (data?.csrf_token) setCsrfToken(data.csrf_token);
+        if (data?.console_version) setConsoleVersion(data.console_version);
+        if (data?.console_sol) setConsoleSol(data.console_sol);
         if (typeof data?.google_sso_enabled === "boolean") {
           setGoogleSsoEnabled(data.google_sso_enabled);
         }
@@ -1496,7 +1503,7 @@ export default function AdminConsoleClient() {
               style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
               className="text-2xl font-bold text-white mt-1.5 tracking-tight"
             >
-              Command Console v4.5
+              Command Console v{consoleVersion}
             </h1>
             <p className="text-xs text-white/55 mt-1.5">
               Gobierno B2B, Puente KeyHub, Estudio Espacial y Suite DeepShield
@@ -1747,7 +1754,12 @@ export default function AdminConsoleClient() {
                 >
                   Keystone
                 </div>
-                <div className="text-[11px] text-white/45">Console v4.5</div>
+                <div
+                  className="text-[10.5px] text-white/50 font-mono"
+                  title={`Release activo del Backend (${consoleSol})`}
+                >
+                  v{consoleVersion} · {consoleSol}
+                </div>
               </div>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-emerald-400/10 border border-emerald-400/25 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
@@ -2429,6 +2441,22 @@ export default function AdminConsoleClient() {
                                     >
                                       {st.label}
                                     </span>
+                                    {row.email.startsWith("pendiente-correo-") ? (
+                                      <div className="text-[10px] font-semibold text-amber-300">
+                                        Sin Email · LinkedIn
+                                      </div>
+                                    ) : (row.cadence_step || 0) > 0 ? (
+                                      <div className="text-[10px] font-mono text-sky-300">
+                                        Toque {row.cadence_step}/3
+                                        {row.last_dispatch_status
+                                          ? ` · ${row.last_dispatch_status}`
+                                          : ""}
+                                      </div>
+                                    ) : row.lead_origin === "OUTBOUND_PROSPECT" ? (
+                                      <div className="text-[10px] text-white/40">
+                                        Toque 0/3 (Sin enviar)
+                                      </div>
+                                    ) : null}
                                     {row.keyhub_card_code && (
                                       <div className="text-[10px] font-mono font-bold text-violet-300">
                                         KeyHub: {row.keyhub_card_code}
@@ -6139,6 +6167,18 @@ export default function AdminConsoleClient() {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLead(null);
+                    setActiveNav("growth");
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-bold text-sky-200 flex items-center justify-between transition-colors"
+                >
+                  <span>Abrir Visor HTML & Secuencia 3 Toques (contacto@)</span>
+                  <span>→</span>
+                </button>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
