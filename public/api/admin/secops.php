@@ -187,38 +187,48 @@ if ($method === 'POST') {
         $origName = strtolower(basename((string)$_FILES['rua_file']['name']));
         $xmlString = '';
 
+        $maxXmlBytes = 5 * 1024 * 1024;
+        if ((int)$_FILES['rua_file']['size'] > $maxXmlBytes) {
+            AdminCore::jsonError('El archivo RUA supera el límite de seguridad de 5 MB.', 422);
+        }
+
         if (substr($origName, -3) === '.gz' && function_exists('gzopen')) {
             $gz = @gzopen($tmpPath, 'rb');
             if ($gz) {
                 while (!gzeof($gz)) {
                     $xmlString .= gzread($gz, 8192);
+                    if (strlen($xmlString) > $maxXmlBytes) {
+                        gzclose($gz);
+                        AdminCore::jsonError('Reporte RUA comprimido excede el tope anti-descompresión (5 MB).', 422);
+                    }
                 }
                 gzclose($gz);
             }
         } elseif (substr($origName, -4) === '.zip' && class_exists('ZipArchive')) {
             $zip = new ZipArchive();
             if ($zip->open($tmpPath) === true) {
-                for ($i = 0; $i < $zip->numFiles; $i++) {
+                for ($i = 0; $i < min($zip->numFiles, 10); $i++) {
                     $en = $zip->getNameIndex($i);
+                    $stat = $zip->statIndex($i);
+                    $uncompSize = is_array($stat) ? (int)($stat['size'] ?? 0) : 0;
                     if (substr(strtolower((string)$en), -4) === '.xml') {
-                        $xmlString = (string)$zip->getFromIndex($i);
+                        if ($uncompSize > $maxXmlBytes) {
+                            $zip->close();
+                            AdminCore::jsonError('XML interno en ZIP supera el tope anti-ZipBomb (5 MB).', 422);
+                        }
+                        $xmlString = (string)$zip->getFromIndex($i, $maxXmlBytes + 1);
                         break;
                     }
                 }
                 $zip->close();
             }
         } else {
-            $xmlString = (string)file_get_contents($tmpPath);
+            $xmlString = (string)file_get_contents($tmpPath, false, null, 0, $maxXmlBytes + 1);
         }
 
-        if (stripos($xmlString, '<feedback') === false) {
-            AdminCore::jsonError('El archivo no contiene una estructura XML DMARC RFC 7489 (<feedback>).', 422);
-        }
-
-        libxml_use_internal_errors(true);
-        $xml = simplexml_load_string($xmlString, 'SimpleXMLElement', LIBXML_NOCDATA);
-        if (!$xml || !isset($xml->report_metadata) || !isset($xml->policy_published)) {
-            AdminCore::jsonError('XML DMARC inválido o incompleto.', 422);
+        $xml = AdminCore::validateSafeDmarcXmlString($xmlString);
+        if (!$xml) {
+            AdminCore::jsonError('XML DMARC inválido, excede 5 MB o contiene entidades externas prohibidas (XXE).', 422);
         }
 
         $reportId = (string)($xml->report_metadata->report_id ?? uniqid('rua_'));
