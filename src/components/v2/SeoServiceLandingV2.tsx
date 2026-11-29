@@ -20,7 +20,10 @@ import {
 } from "lucide-react";
 import KeystoneLivingBrandV2 from "@/components/v2/KeystoneLivingBrandV2";
 import KeystonePartnersMarqueeV2 from "@/components/v2/KeystonePartnersMarqueeV2";
-import { emitKeystoneEvent } from "@/components/v2/KeystoneTelemetryAndConsent";
+import {
+  emitKeystoneEvent,
+  getStoredMarketingAttribution,
+} from "@/components/v2/KeystoneTelemetryAndConsent";
 import {
   CYBER_THEMES_V2,
   type CyberThemeId,
@@ -300,6 +303,7 @@ export default function SeoServiceLandingV2({
           service_name: `[SEO ${cfg.canonicalPath}] Informe BEC (${becResult.domain})`,
           price_info: `Score ${becResult.score}/100 - ${becResult.risk_level}`,
           scan_score: becResult.score,
+          ...getStoredMarketingAttribution(),
         }),
       });
       setBecReportSentTo(cleanEmail);
@@ -335,6 +339,7 @@ export default function SeoServiceLandingV2({
           pillar: cfg.pillarLabel,
           service_name: `${cardTitle} (${cfg.canonicalPath})`,
           price_info: priceText,
+          ...getStoredMarketingAttribution(),
         }),
       });
       const data = await res.json();

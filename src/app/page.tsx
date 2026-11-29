@@ -25,7 +25,10 @@ import KeystoneLivingBrandV2 from "@/components/v2/KeystoneLivingBrandV2";
 import KeystoneSpatialTextNavV2 from "@/components/v2/KeystoneSpatialTextNavV2";
 import KeystonePartnersMarqueeV2 from "@/components/v2/KeystonePartnersMarqueeV2";
 import KeystoneLuminousTitleV2 from "@/components/v2/KeystoneLuminousTitleV2";
-import { emitKeystoneEvent } from "@/components/v2/KeystoneTelemetryAndConsent";
+import {
+  emitKeystoneEvent,
+  getStoredMarketingAttribution,
+} from "@/components/v2/KeystoneTelemetryAndConsent";
 import type { SpatialMenuItem } from "@/components/KeystoneSpatialTextNav";
 import {
   CYBER_THEMES_V2,
@@ -412,6 +415,7 @@ export default function HomePageV2() {
           service_name: `Informe Diagnóstico BEC (${becResult.domain})`,
           price_info: `Score ${becResult.score}/100 - ${becResult.risk_level}`,
           scan_score: becResult.score,
+          ...getStoredMarketingAttribution(),
         }),
       });
       setBecReportSentTo(cleanEmail);
@@ -449,6 +453,7 @@ export default function HomePageV2() {
           pillar: pillar.label,
           service_name: card.title,
           price_info: card.priceHighlight,
+          ...getStoredMarketingAttribution(),
         }),
       });
 

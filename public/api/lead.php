@@ -1,6 +1,6 @@
 <?php
 /**
- * Keystone Spatial Website v4.1 — Public Lead Capture, Live BEC Scanner + Transactional SMTP & WhatsApp Alerts (SOL-0335)
+ * Keystone Spatial Website v4.5 — Public Lead Capture, GCLID/UTM Attribution, Live BEC Scanner + Alerts (SOL-0335 / SOL-0411)
  */
 require_once __DIR__ . '/admin/_core.php';
 require_once __DIR__ . '/admin/_pdf_generator.php';
@@ -102,6 +102,16 @@ if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 $pillar = mb_substr($pillar, 0, 80);
 $serviceName = mb_substr($serviceName, 0, 120);
 $priceInfo = mb_substr($priceInfo, 0, 80);
+$contactName = mb_substr(trim((string)($data['contact_name'] ?? ($data['name'] ?? ''))), 0, 120);
+$company = mb_substr(trim((string)($data['company'] ?? '')), 0, 120);
+$roleTitle = mb_substr(trim((string)($data['role_title'] ?? '')), 0, 100);
+$phone = mb_substr(trim((string)($data['phone'] ?? '')), 0, 40);
+$country = mb_substr(trim((string)($data['country'] ?? 'Chile')), 0, 60);
+$gclid = mb_substr(trim((string)($data['gclid'] ?? '')), 0, 140);
+$liFatId = mb_substr(trim((string)($data['li_fat_id'] ?? '')), 0, 140);
+$utmSource = mb_substr(trim((string)($data['utm_source'] ?? '')), 0, 80);
+$utmMedium = mb_substr(trim((string)($data['utm_medium'] ?? '')), 0, 80);
+$utmCampaign = mb_substr(trim((string)($data['utm_campaign'] ?? '')), 0, 120);
 
 $emailParts = explode('@', $email);
 $emailDomain = $emailParts[1] ?? '';
@@ -139,8 +149,16 @@ if (!$autoBecSummary && !in_array($effectiveDomain, ['gmail.com', 'outlook.com',
 
 try {
     $stmt = $db->prepare("
-        INSERT INTO micro_leads (order_ref, action, email, domain, pillar, service_name, price_info, scan_summary, status, priority, ip_address)
-        VALUES (:ref, :action, :email, :domain, :pillar, :service, :price, :scan, 'NUEVO', 'ALTA', :ip)
+        INSERT INTO micro_leads (
+            order_ref, action, email, domain, pillar, service_name, price_info, scan_summary,
+            status, priority, ip_address, contact_name, company, role_title, phone, country,
+            lead_origin, gclid, li_fat_id, utm_source, utm_medium, utm_campaign
+        )
+        VALUES (
+            :ref, :action, :email, :domain, :pillar, :service, :price, :scan,
+            'NUEVO', 'ALTA', :ip, :cname, :comp, :role, :phone, :country,
+            'INBOUND_WEB', :gclid, :lifat, :usrc, :umed, :ucamp
+        )
     ");
     $stmt->execute([
         ':ref' => $orderRef,
@@ -152,6 +170,16 @@ try {
         ':price' => $priceInfo,
         ':scan' => $autoBecSummary,
         ':ip' => $anonIp,
+        ':cname' => $contactName,
+        ':comp' => $company,
+        ':role' => $roleTitle,
+        ':phone' => $phone,
+        ':country' => $country,
+        ':gclid' => $gclid,
+        ':lifat' => $liFatId,
+        ':usrc' => $utmSource,
+        ':umed' => $utmMedium,
+        ':ucamp' => $utmCampaign,
     ]);
 } catch (Exception $e) {
     // continuar
