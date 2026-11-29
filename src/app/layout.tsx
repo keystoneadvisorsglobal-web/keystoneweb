@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import KeystoneTelemetryAndConsent from "@/components/v2/KeystoneTelemetryAndConsent";
 import "./globals.css";
 
 const jakarta = localFont({
@@ -38,6 +39,7 @@ export default function RootLayout({
     <html lang="es" className={`${jakarta.variable} ${inter.variable}`}>
       <body className="antialiased selection:bg-slate-900 selection:text-white">
         {children}
+        <KeystoneTelemetryAndConsent />
       </body>
     </html>
   );

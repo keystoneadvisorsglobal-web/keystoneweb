@@ -42,7 +42,9 @@ import {
   Megaphone,
   QrCode,
   BookOpen,
+  BarChart3,
 } from "lucide-react";
+import TelemetryAnalyticsPanel from "@/components/admin/TelemetryAnalyticsPanel";
 import {
   SPATIAL_THEMES,
   type SpatialThemeId,
@@ -59,6 +61,7 @@ import {
 type AdminRole = "superadmin" | "comercial" | "secops";
 type NavModule =
   | "pulse"
+  | "analytics"
   | "pipeline"
   | "studio"
   | "secops"
@@ -1637,6 +1640,13 @@ export default function AdminConsoleClient() {
         roles: ["superadmin", "comercial"],
       },
       {
+        id: "analytics",
+        label: "Telemetría & Embudo",
+        sub: "Visitas, 3D, SEO y clics",
+        icon: BarChart3,
+        roles: ["superadmin", "comercial", "secops"],
+      },
+      {
         id: "pipeline",
         label: "Demanda & KeyHub",
         sub: "Micro-leads + Puente 1-Clic",
@@ -1726,7 +1736,13 @@ export default function AdminConsoleClient() {
               </div>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-emerald-400/10 border border-emerald-400/25 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-              DEV
+              {typeof window !== "undefined" &&
+              window.location.hostname.startsWith("qa.")
+                ? "QA"
+                : typeof window !== "undefined" &&
+                  window.location.hostname.startsWith("dev.")
+                ? "DEV"
+                : "PROD"}
             </span>
           </div>
 
@@ -1851,6 +1867,8 @@ export default function AdminConsoleClient() {
         </header>
 
         <main className="p-5 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
+          {activeNav === "analytics" && <TelemetryAnalyticsPanel />}
+
           {/* =================================================================
               MODULE 1: PULSO EJECUTIVO
           ================================================================== */}
