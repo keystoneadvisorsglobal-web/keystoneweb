@@ -110,3 +110,11 @@ body {
     drop-shadow(0 0 8px rgba(255, 255, 255, 0.28));
   animation: ksBlackMetallicSheen 7s linear infinite;
 }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

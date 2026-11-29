@@ -50,17 +50,17 @@ export default function KeystoneSpatialTextNavV2({
   items,
 }: KeystoneSpatialTextNavV2Props) {
   return (
-    <div className="w-full flex flex-col items-center">
+    <div className="w-full flex flex-col items-center px-1 sm:px-0">
       <nav
         aria-label="Navegación Principal"
         style={{
           background:
-            "linear-gradient(180deg, rgba(6, 15, 36, 0.80) 0%, rgba(2, 6, 18, 0.94) 100%)",
+            "linear-gradient(180deg, rgba(6, 15, 36, 0.84) 0%, rgba(2, 6, 18, 0.96) 100%)",
           backdropFilter: "blur(22px)",
           WebkitBackdropFilter: "blur(22px)",
           fontFamily: "var(--font-jakarta), sans-serif",
         }}
-        className="relative flex flex-wrap sm:flex-nowrap items-center justify-center gap-y-2 px-5 sm:px-9 md:px-12 py-3 sm:py-3.5 rounded-2xl sm:rounded-full border border-white/15 shadow-[0_16px_44px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.12)]"
+        className="relative flex flex-nowrap items-center justify-between sm:justify-center w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar gap-x-0.5 sm:gap-x-0 px-2.5 sm:px-9 md:px-12 py-2 sm:py-3.5 rounded-full border border-white/15 shadow-[0_16px_44px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.12)]"
       >
         <div
           aria-hidden="true"
@@ -79,7 +79,7 @@ export default function KeystoneSpatialTextNavV2({
               <button
                 type="button"
                 onClick={item.onClick}
-                className="group relative px-3 sm:px-5 md:px-6 py-1.5 focus:outline-none select-none transition-transform duration-300 active:scale-[0.98]"
+                className="group relative shrink-0 px-2 sm:px-5 md:px-6 py-1 sm:py-1.5 focus:outline-none select-none transition-transform duration-300 active:scale-[0.98]"
               >
                 <span
                   aria-hidden="true"
@@ -97,7 +97,7 @@ export default function KeystoneSpatialTextNavV2({
                       ? "0 0 22px rgba(255, 255, 255, 0.45), 0 2px 10px rgba(0, 0, 0, 0.9)"
                       : "0 2px 10px rgba(0, 0, 0, 0.9)",
                   }}
-                  className={`relative z-10 block text-[18px] sm:text-[22px] md:text-[25px] lg:text-[28px] leading-none uppercase tracking-[0.18em] transition-all duration-300 ${
+                  className={`relative z-10 block whitespace-nowrap text-[11px] sm:text-[22px] md:text-[25px] lg:text-[28px] leading-none uppercase tracking-[0.09em] sm:tracking-[0.18em] transition-all duration-300 ${
                     active
                       ? "font-bold text-white"
                       : "font-semibold text-slate-300/85 group-hover:text-white"
