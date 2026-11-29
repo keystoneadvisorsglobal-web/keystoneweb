@@ -287,44 +287,54 @@ export default function KeystoneTelemetryAndConsent() {
       aria-label="Aviso de privacidad y uso de almacenamiento técnico"
       style={{
         background:
-          "linear-gradient(165deg, rgba(6, 15, 34, 0.95) 0%, rgba(3, 8, 20, 0.98) 100%)",
-        backdropFilter: "blur(24px)",
-        WebkitBackdropFilter: "blur(24px)",
+          "linear-gradient(165deg, rgba(6, 15, 34, 0.94) 0%, rgba(3, 8, 20, 0.97) 100%)",
+        backdropFilter: "blur(20px)",
+        WebkitBackdropFilter: "blur(20px)",
       }}
-      className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 rounded-2xl border border-sky-400/30 p-4 shadow-[0_20px_55px_rgba(0,0,0,0.88)] text-white"
+      className="fixed top-16 sm:top-auto sm:bottom-4 right-3 sm:right-4 left-3 sm:left-auto sm:max-w-md z-50 rounded-xl sm:rounded-2xl border border-sky-400/30 p-2.5 sm:p-4 shadow-[0_18px_48px_rgba(0,0,0,0.85)] text-white"
     >
-      <div className="flex items-start gap-3">
-        <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 shrink-0 mt-0.5">
+      <div className="flex items-center sm:items-start justify-between sm:justify-start gap-2.5 sm:gap-3">
+        <div className="hidden sm:block p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 shrink-0 mt-0.5">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
         </div>
-        <div className="space-y-2.5 text-xs">
-          <div className="font-bold text-white leading-snug">
-            Privacidad por Diseño · Sin Cookies de Terceros
+        <div className="flex sm:block items-center justify-between gap-2 w-full sm:space-y-2.5 text-xs">
+          <div className="min-w-0">
+            <div className="font-bold text-[11px] sm:text-xs text-white leading-snug">
+              Privacidad · Sin Cookies de Terceros
+            </div>
+            <p className="hidden sm:block text-[11.5px] text-slate-300/85 leading-relaxed mt-1">
+              No utilizamos rastreadores publicitarios externos. Empleamos únicamente almacenamiento técnico esencial y telemetría propia anonimizada (SHA-256) para optimizar nuestros contenidos conforme a la{" "}
+              <Link
+                href="/trust/"
+                className="text-sky-300 underline hover:text-white"
+              >
+                Ley N° 19.628 / 21.719
+              </Link>
+              .
+            </p>
+            <p className="sm:hidden text-[10px] text-slate-300/80 truncate">
+              Telemetría anónima propia (
+              <Link href="/trust/" className="text-sky-300 underline">
+                Ley 21.719
+              </Link>
+              )
+            </p>
           </div>
-          <p className="text-[11.5px] text-slate-300/85 leading-relaxed">
-            No utilizamos rastreadores publicitarios externos. Empleamos únicamente almacenamiento técnico esencial y telemetría propia anonimizada (SHA-256) para optimizar nuestros contenidos conforme a la{" "}
-            <Link
-              href="/trust/"
-              className="text-sky-300 underline hover:text-white"
-            >
-              Ley N° 19.628 / 21.719
-            </Link>
-            .
-          </p>
-          <div className="flex items-center gap-2 pt-0.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:pt-0.5">
             <button
               type="button"
               onClick={() => handleConsentChoice("accepted")}
-              className="flex-1 py-2 px-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#020617] font-extrabold text-[11.5px] transition-colors"
+              className="sm:flex-1 py-1.5 sm:py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl bg-sky-400 hover:bg-sky-300 text-[#020617] font-extrabold text-[10.5px] sm:text-[11.5px] transition-colors"
             >
-              Aceptar y Continuar
+              OK
+              <span className="hidden sm:inline"> · Continuar</span>
             </button>
             <button
               type="button"
               onClick={() => handleConsentChoice("essential")}
-              className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-semibold text-[11.5px] transition-colors"
+              className="py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-semibold text-[10px] sm:text-[11.5px] transition-colors"
             >
-              Solo Esenciales
+              Esenciales
             </button>
           </div>
         </div>
