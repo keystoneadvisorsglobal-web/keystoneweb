@@ -4654,28 +4654,28 @@ export default function AdminConsoleClient() {
                             )}
                           </div>
                           {vTplHtml.trim() !== "" ? (
-                            <div
-                              className="rounded bg-white p-3 border border-slate-300 text-xs overflow-x-auto"
-                              dangerouslySetInnerHTML={{
-                                __html: vTplHtml
-                                  .replace(/\{\{NOMBRE\}\}/g, "Ejecutivo Demo")
-                                  .replace(
-                                    /\{\{CORREO\}\}/g,
-                                    "finanzas@empresa.com"
-                                  )
-                                  .replace(
-                                    /\{\{DEPARTAMENTO\}\}/g,
-                                    "Administración y Finanzas"
-                                  )
-                                  .replace(
-                                    /\{\{EMPRESA\}\}/g,
-                                    "Empresa Ejemplo S.A."
-                                  )
-                                  .replace(
-                                    /\{\{LINK_CAPSULA\}\}/g,
-                                    "/shield/rt/?t=demo"
-                                  ),
-                              }}
+                            <iframe
+                              sandbox=""
+                              title="Vista previa aislada de plantilla HTML"
+                              className="w-full h-80 rounded bg-white border border-slate-300"
+                              srcDoc={vTplHtml
+                                .replace(/\{\{NOMBRE\}\}/g, "Ejecutivo Demo")
+                                .replace(
+                                  /\{\{CORREO\}\}/g,
+                                  "finanzas@empresa.com"
+                                )
+                                .replace(
+                                  /\{\{DEPARTAMENTO\}\}/g,
+                                  "Administración y Finanzas"
+                                )
+                                .replace(
+                                  /\{\{EMPRESA\}\}/g,
+                                  "Empresa Ejemplo S.A."
+                                )
+                                .replace(
+                                  /\{\{LINK_CAPSULA\}\}/g,
+                                  "/shield/rt/?t=demo"
+                                )}
                             />
                           ) : (
                             <div className="max-w-xl mx-auto bg-white rounded-lg border border-slate-300 overflow-hidden shadow">
@@ -6967,18 +6967,18 @@ export default function AdminConsoleClient() {
                     )}
                   </div>
                   {rtEditCustomHtml.trim() !== "" ? (
-                    <div
-                      className="rounded bg-white p-3 border border-slate-300 text-xs overflow-x-auto"
-                      dangerouslySetInnerHTML={{
-                        __html: rtEditCustomHtml
-                          .replace(/\{\{NOMBRE\}\}/g, "Paulina Ríos")
-                          .replace(
-                            /\{\{EMPRESA\}\}/g,
-                            activeRtCampaign.company_name
-                          )
-                          .replace(/\{\{DEPARTAMENTO\}\}/g, "Contabilidad")
-                          .replace(/\{\{LINK_CAPSULA\}\}/g, "/shield/rt/?t=demo"),
-                      }}
+                    <iframe
+                      sandbox=""
+                      title="Vista previa aislada de campaña"
+                      className="w-full h-80 rounded bg-white border border-slate-300"
+                      srcDoc={rtEditCustomHtml
+                        .replace(/\{\{NOMBRE\}\}/g, "Paulina Ríos")
+                        .replace(
+                          /\{\{EMPRESA\}\}/g,
+                          activeRtCampaign.company_name
+                        )
+                        .replace(/\{\{DEPARTAMENTO\}\}/g, "Contabilidad")
+                        .replace(/\{\{LINK_CAPSULA\}\}/g, "/shield/rt/?t=demo")}
                     />
                   ) : (
                     <div className="max-w-xl mx-auto bg-white rounded-lg border border-slate-300 overflow-hidden shadow">

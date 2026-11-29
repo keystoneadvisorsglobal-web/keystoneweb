@@ -1,26 +1,34 @@
 # ==============================================================================
-# Keystone Advisors Global — Apache / LiteSpeed Perimeter & SPA Routing (SOL-0348)
+# Keystone Advisors Global — Hardened Perimeter, WAF & Canonical Routing (SOL-0409)
 # Multi-Environment Ready: DEV (dev.) | QA (qa.) | PROD (keystoneadvisors.cl)
 # ==============================================================================
 DirectoryIndex index.html index.php
 Options -Indexes
+ServerSignature Off
 
 <IfModule LiteSpeed>
   CacheLookup off
 </IfModule>
 
-<FilesMatch "\.(sqlite|sqlite3|db|log|env|bak|sql|sh|md)$">
+# 1. Bloqueo estricto de archivos sensibles, bases de datos, backups, comprimidos y scripts internos
+<FilesMatch "(\.(sqlite|sqlite3|db|log|env|bak|ini|sql|sh|md|tar|gz|zip)|^\._.*|^_.*\.php)$">
   Require all denied
 </FilesMatch>
 
+# 2. Cabeceras de endurecimiento HTTP, Privacidad de Sensores y Content-Security-Policy (CSP)
 <IfModule mod_headers.c>
   Header unset X-Powered-By
   Header always unset X-Powered-By
+  Header unset Server
+  Header always unset Server
+
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set X-Content-Type-Options "nosniff"
+  Header always set X-XSS-Protection "1; mode=block"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), vr=(), interest-cohort=()"
+  Header always set Content-Security-Policy "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com https: data:; connect-src 'self' https:; frame-src 'self' blob: data: https://accounts.google.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; object-src 'none';"
 
   <FilesMatch "\.(html|htm)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
@@ -33,23 +41,32 @@ Options -Indexes
   RewriteEngine On
   RewriteBase /
 
-  # Bloquear acceso HTTP a carpetas internas de código fuente/librerías/datos, archivos ocultos y extensiones sensibles
-  RewriteRule ^(data|dev_leads_data|qa_leads_data|prod_leads_data|src|public|lib|node_modules)/ - [F,L,NC]
+  # 3. WAF Perimetral: bloquear escáneres de vulnerabilidades y fuerza bruta automatizada
+  RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|wpscan|nuclei|acunetix|dirbuster|havij|zmeu|masscan|nessus|openvas|gobuster|ffuf|nmap) [NC]
+  RewriteRule ^ - [F,L]
+
+  # 4. Bloquear acceso HTTP a carpetas internas de código/datos, librerías, ocultos, residuos macOS y PHP internos (_*.php)
+  RewriteRule ^(data|database|tmp_upload|dev_leads_data|qa_leads_data|prod_leads_data|src|public|lib|node_modules)/ - [F,L,NC]
   RewriteRule (^|/)\.(?!well-known) - [F,L]
-  RewriteRule \.(sqlite|sqlite3|db|log|env|bak|sql|sh|md)$ - [F,L,NC]
+  RewriteRule (^|/)\._ - [F,L]
+  RewriteRule (^|/)_[^/]+\.php$ - [F,L,NC]
+  RewriteRule \.(sqlite|sqlite3|db|log|env|bak|ini|sql|sh|md|tar|gz|zip)$ - [F,L,NC]
   RewriteRule ^(package(-lock)?\.json|tsconfig\.json|tailwind\.config\.ts|next\.config\.mjs|postcss\.config\.mjs|deploy-dev\.sh)$ - [F,L,NC]
 
-  # Alias históricos y rutas de versiones previas -> redirección limpia a URL canónica
+  # 5. Coexistencia segura en Producción: respetar subplataformas autónomas vivas (/keyhub/ y /gateway/)
+  RewriteRule ^(keyhub|gateway)(/|$) - [L,NC]
+
+  # 6. Neutralizar sondeos residuales a WordPress legacy y redirigir alias históricos / versiones previas
+  RewriteRule ^(wp-login|wp-admin|wp-content|wp-includes|xmlrpc\.php) / [R=301,L,NC]
   RewriteRule ^admin\.php$ /admin/ [R=301,L,NC]
   RewriteRule ^admin/index\.php$ /admin/ [R=301,L,NC]
   RewriteRule ^(shield/)?portal\.php$ /shield/portal/ [R=301,L,NC]
   RewriteRule ^shield/?$ /shield/portal/ [R=302,L,NC]
   RewriteRule ^v[0-9]+(-[a-z0-9_-]+)?(/.*)?$ / [R=301,L,NC]
 
-  # Permitir raíz base (/) directamente sin evaluación adicional
+  # 7. Permitir raíz base (/) y acceso directo a archivos y rutas Next.js reales existentes
   RewriteRule ^$ - [L]
 
-  # Permitir acceso directo a archivos existentes y directorios con index real (API PHP, assets, rutas Next.js)
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
 
@@ -57,15 +74,15 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME}/index.php -f
   RewriteRule ^ - [L]
 
-  # Mapeo limpio sin barra final hacia rutas reales exportadas (/trust -> /trust/, /admin -> /admin/)
+  # 8. Mapeo limpio sin barra final hacia rutas reales exportadas (/trust -> /trust/, /admin -> /admin/)
   RewriteCond %{DOCUMENT_ROOT}/$1/index.html -f
   RewriteRule ^(.+[^/])$ /$1/ [R=301,L]
 
-  # Para endpoints API o archivos estáticos faltantes (.js, .css, .png, .zip, .php, etc.), responder 404 real
+  # 9. Responder 404 estricto ante endpoints API o archivos estáticos faltantes
   RewriteCond %{REQUEST_URI} ^/api/ [NC,OR]
-  RewriteCond %{REQUEST_URI} \.(js|mjs|css|map|png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf|json|xml|txt|pdf|docx|zip|tar|gz|php)$ [NC]
+  RewriteCond %{REQUEST_URI} \.(js|mjs|css|map|png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf|json|xml|txt|pdf|docx|php)$ [NC]
   RewriteRule ^ - [R=404,L]
 
-  # Cualquier otra subruta inexistente o antigua (/v2, /v3/, etc.) redirige limpiamente a la URL base (/)
+  # 10. Cualquier otra ruta antigua o inexistente redirige limpiamente a la URL base (/)
   RewriteRule ^ / [R=301,L]
 </IfModule>

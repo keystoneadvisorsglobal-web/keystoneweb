@@ -4,9 +4,15 @@
  * Ruta: /api/trust/telemetry.php?domain=keystoneadvisors.cl
  */
 
+@ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
-header('Access-Control-Allow-Origin: *');
+
+$origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+if ($origin !== '' && preg_match('#^https://([a-z0-9-]+\.)?keystoneadvisors\.cl$#i', $origin)) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Methods: GET, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
