@@ -542,10 +542,13 @@ HTML;
             }
         }
 
-        $sentToday = (int)$db->query("
+        $bounds = AdminCore::chileTodayBoundsUtc();
+        $stToday = $db->prepare("
             SELECT COUNT(*) FROM outbound_dispatches
-            WHERE date(created_at) = date('now')
-        ")->fetchColumn();
+            WHERE created_at >= ? AND created_at <= ?
+        ");
+        $stToday->execute([$bounds['start_utc'], $bounds['end_utc']]);
+        $sentToday = (int)$stToday->fetchColumn();
 
         $remainingToday = max(0, $dailyLimit - $sentToday);
         if ($remainingToday <= 0) {
