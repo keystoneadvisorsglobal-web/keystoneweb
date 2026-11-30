@@ -41,6 +41,44 @@ body {
   }
 }
 
+/* =========================================================================
+   MODO SMARTPHONE HORIZONTAL (MOBILE LANDSCAPE: max-height 500px)
+   Evita que los estilos de escritorio (sm: >=640px) colisionen cuando se gira el teléfono!
+   ========================================================================= */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ks-hud-root {
+    padding: 6px 14px !important;
+  }
+  .ks-brand-canvas {
+    width: 148px !important;
+    height: 38px !important;
+  }
+  .ks-landscape-hide {
+    display: none !important;
+  }
+  .ks-pillar-title {
+    font-size: 15.5px !important;
+    line-height: 1.2 !important;
+    max-width: 560px !important;
+  }
+  .ks-pillar-kicker {
+    font-size: 8.5px !important;
+    margin-bottom: 2px !important;
+    padding: 1px 8px !important;
+  }
+  .ks-pillar-cta {
+    padding: 5px 14px !important;
+    font-size: 11px !important;
+  }
+  .ks-bottom-nav {
+    padding: 4px 14px !important;
+  }
+  .ks-bottom-nav-label {
+    font-size: 11.5px !important;
+    letter-spacing: 0.1em !important;
+  }
+}
+
 /* Glassmorphism Classes */
 .glass-panel {
   background: rgba(255, 255, 255, 0.75);

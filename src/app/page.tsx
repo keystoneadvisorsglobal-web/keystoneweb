@@ -560,7 +560,7 @@ export default function HomePageV2() {
           3. EXECUTIVE HIGH-CONTRAST SPATIAL INTERFACE
       ====================================================================== */}
       <div
-        className={`pointer-events-none fixed inset-0 w-full max-w-[100vw] overflow-hidden z-20 flex flex-col justify-between p-2.5 sm:p-6 lg:px-8 lg:py-6 transition-opacity duration-700 ${
+        className={`ks-hud-root pointer-events-none fixed inset-0 w-full max-w-[100vw] overflow-hidden z-20 flex flex-col justify-between p-2.5 sm:p-6 lg:px-8 lg:py-6 transition-opacity duration-700 ${
           hudReady ? "opacity-100" : "opacity-0"
         }`}
       >
@@ -789,7 +789,7 @@ export default function HomePageV2() {
                     "linear-gradient(135deg, rgba(6, 15, 36, 0.82) 0%, rgba(3, 8, 22, 0.92) 100%)",
                   backdropFilter: "blur(18px)",
                 }}
-                className="hidden sm:inline-flex pointer-events-auto flex-wrap items-center justify-center gap-2 sm:gap-3.5 px-4 sm:px-6 py-2.5 rounded-full border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)] text-xs sm:text-[13px]"
+                className="ks-landscape-hide hidden sm:inline-flex pointer-events-auto flex-wrap items-center justify-center gap-2 sm:gap-3.5 px-4 sm:px-6 py-2.5 rounded-full border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)] text-xs sm:text-[13px]"
               >
                 <span className="font-semibold text-slate-200">
                   Ingeniería de Élite con Resultados Rápidos:
@@ -843,7 +843,7 @@ export default function HomePageV2() {
                     ? "0 0 34px rgba(255,255,255,0.75)"
                     : "0 10px 26px rgba(14, 165, 233, 0.40)",
                 }}
-                className={`pointer-events-auto group inline-flex items-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-2 sm:py-3 mb-0.5 sm:mb-0 rounded-full text-[11px] sm:text-sm font-bold transition-all duration-300 border ${
+                className={`ks-pillar-cta pointer-events-auto group inline-flex items-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-2 sm:py-3 mb-0.5 sm:mb-0 rounded-full text-[11px] sm:text-sm font-bold transition-all duration-300 border ${
                   isHoveringSculpture
                     ? "text-[#020617] border-white scale-105"
                     : "text-white border-white/35 hover:scale-105"
@@ -1151,7 +1151,7 @@ export default function HomePageV2() {
 
           {/* Mobile compact legal/trust links — hidden while browsing cards on mobile so nav & cards get maximum space */}
           <div
-            className={`pointer-events-auto ${
+            className={`ks-landscape-hide pointer-events-auto ${
               isDissolved ? "hidden" : "flex"
             } md:hidden items-center justify-center gap-3 text-[10.5px] font-semibold text-slate-300`}
           >
@@ -1169,17 +1169,17 @@ export default function HomePageV2() {
           </div>
 
           <div
-            className={`w-full border-t border-sky-400/20 pt-1.5 sm:pt-2 ${
+            className={`ks-landscape-hide w-full border-t border-sky-400/20 pt-1.5 sm:pt-2 ${
               isDissolved ? "hidden sm:block" : "block"
             }`}
           >
             <KeystonePartnersMarqueeV2 items={siteConfig.partnersMarquee} />
           </div>
 
-          {/* Crawlable Internal Architecture Links — always in DOM on sm+ & desktop for SEO, hidden visually on tight mobile portrait so bottom nav stays clean */}
+          {/* Crawlable Internal Architecture Links — always in DOM on sm+ & desktop for SEO, hidden visually on tight mobile portrait & landscape so bottom nav stays clean */}
           <nav
             aria-label="Áreas de Especialización Keystone Advisors"
-            className="hidden sm:flex pointer-events-auto flex-wrap items-center justify-center gap-x-3.5 gap-y-1 pt-0.5 text-[10.5px] font-medium text-slate-400/80"
+            className="ks-landscape-hide hidden sm:flex pointer-events-auto flex-wrap items-center justify-center gap-x-3.5 gap-y-1 pt-0.5 text-[10.5px] font-medium text-slate-400/80"
           >
             <Link href="/salesforce-fsc/" className="hover:text-sky-300 transition-colors">
               Salesforce & Banca FSC
