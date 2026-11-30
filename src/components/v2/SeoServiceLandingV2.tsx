@@ -21,7 +21,11 @@ import {
 } from "lucide-react";
 import KeystoneLivingBrandV2 from "@/components/v2/KeystoneLivingBrandV2";
 import KeystonePartnersMarqueeV2 from "@/components/v2/KeystonePartnersMarqueeV2";
-import { KeystoneExecutiveTrustContent } from "@/components/v2/KeystoneExecutiveTrustModal";
+import {
+  KeystoneExecutiveTrustContent,
+  FOUNDER_LINKEDIN_URL,
+  OFFICIAL_SALESFORCE_APPEXCHANGE_URL,
+} from "@/components/v2/KeystoneExecutiveTrustModal";
 import {
   emitKeystoneEvent,
   getStoredMarketingAttribution,
@@ -1066,27 +1070,41 @@ export default function SeoServiceLandingV2({
                           </button>
                         </div>
                         <div className="pt-0.5 space-y-1 text-[10.5px] leading-snug text-slate-300/90">
-                          <div className="flex items-center gap-1 text-emerald-300 font-medium">
+                          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-emerald-300 font-medium">
                             <Lock className="w-3 h-3 shrink-0" />
-                            <span>
-                              Bajo NDA · Atiende Rodrigo Díaz (Socio Director) ·
-                              Cero spam
-                            </span>
+                            <span>Bajo NDA · Rodrigo Andrés Díaz Guzmán</span>
+                            <a
+                              href={FOUNDER_LINKEDIN_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sky-300 hover:text-white underline"
+                            >
+                              (LinkedIn ↗)
+                            </a>
                           </div>
-                          <a
-                            href={`https://wa.me/${
-                              siteConfig.whatsappNumber || "56930640431"
-                            }?text=${encodeURIComponent(
-                              `Hola Rodrigo, vi "${spec.title}" en keystoneadvisors.cl y prefiero conversar directo contigo antes de ingresar datos.`
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-sky-300 hover:text-white underline underline-offset-2 font-semibold"
-                          >
-                            <span>
-                              ¿Prefieres hablar antes sin dejar correo? WhatsApp →
-                            </span>
-                          </a>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <a
+                              href={`https://wa.me/${
+                                siteConfig.whatsappNumber || "56930640431"
+                              }?text=${encodeURIComponent(
+                                `Hola Rodrigo, vi "${spec.title}" en keystoneadvisors.cl y prefiero conversar directo contigo antes de ingresar datos.`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-sky-300 hover:text-white underline underline-offset-2 font-semibold"
+                            >
+                              <span>Hablar sin dejar correo →</span>
+                            </a>
+                            <span className="text-white/25">·</span>
+                            <a
+                              href={OFFICIAL_SALESFORCE_APPEXCHANGE_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-amber-200/90 hover:text-white underline underline-offset-2"
+                            >
+                              AppExchange ↗
+                            </a>
+                          </div>
                         </div>
                       </form>
                     ) : (
