@@ -45,6 +45,7 @@ import {
   V2_CARD_SPECS,
   V2_PILLAR_HEADERS,
 } from "@/config/v2SalesCatalog";
+import KeystoneExecutiveTrustModal from "@/components/v2/KeystoneExecutiveTrustModal";
 
 const KeystoneDigitalTunnelEngine = dynamic(
   () => import("@/components/v2/KeystoneDigitalTunnelEngine"),
@@ -112,6 +113,7 @@ export default function HomePageV2() {
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfig>(DEFAULT_SITE_CONFIG);
   const [cyberThemeId, setCyberThemeId] = useState<CyberThemeId>("sapphire_core");
   const [themePickerOpen, setThemePickerOpen] = useState<boolean>(false);
+  const [trustModalOpen, setTrustModalOpen] = useState<boolean>(false);
 
   // Click-to-Dissolve & Interactive Micro-Conversion States
   const [isDissolved, setIsDissolved] = useState<boolean>(false);
@@ -599,6 +601,18 @@ export default function HomePageV2() {
               </button>
             )}
 
+            {/* Botón Respaldo Humano & Casos Reales (Visible en Móvil y Desktop — SOL-0427) */}
+            <button
+              type="button"
+              onClick={() => setTrustModalOpen(true)}
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-400 text-emerald-200 hover:text-[#020617] border border-emerald-400/35 text-[10.5px] sm:text-xs font-bold transition-all"
+              title="Ver equipo directivo, entidad legal en Chile y casos reales auditables"
+            >
+              <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-300 group-hover:text-[#020617] shrink-0" />
+              <span className="sm:hidden">Respaldo</span>
+              <span className="hidden sm:inline">Respaldo & Casos</span>
+            </button>
+
             <Link
               href="/trust/"
               className="hidden md:inline-flex items-center gap-1.5 text-slate-200 hover:text-white transition-colors"
@@ -862,13 +876,21 @@ export default function HomePageV2() {
               style={{ touchAction: "pan-y" }}
               className="pointer-events-auto w-full max-w-[1240px] mx-auto px-2 sm:px-5 flex-1 min-h-0 max-h-full sm:max-h-[73vh] overflow-y-auto overflow-x-hidden overscroll-contain py-1"
             >
-              <div className="flex justify-center mb-1.5 sm:mb-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-1.5 mb-2 sm:mb-4">
                 <KeystoneLuminousTitleV2
                   chapterIndex={activeChapterIdx}
                   primaryText={activePillar.label}
                   secondaryText={activePillar.headline}
                   compact
                 />
+                <button
+                  type="button"
+                  onClick={() => setTrustModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/30 text-[10.5px] sm:text-xs font-semibold text-emerald-200 transition-colors shrink-0"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Respaldo Directivo & Casos Reales →</span>
+                </button>
               </div>
 
               <div
@@ -1104,6 +1126,30 @@ export default function HomePageV2() {
                                 {cardError}
                               </p>
                             )}
+                            <div className="pt-0.5 space-y-1 text-[10.5px] leading-snug text-slate-300/90">
+                              <div className="flex items-center gap-1 text-emerald-300 font-medium">
+                                <Lock className="w-3 h-3 shrink-0" />
+                                <span>
+                                  Bajo NDA · Atiende directo Rodrigo Díaz (Socio
+                                  Director) · Cero spam
+                                </span>
+                              </div>
+                              <a
+                                href={`https://wa.me/${
+                                  siteConfig.whatsappNumber || "56930640431"
+                                }?text=${encodeURIComponent(
+                                  `Hola Rodrigo, vi "${card.title}" en keystoneadvisors.cl y prefiero conversar directo contigo antes de ingresar datos.`
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-sky-300 hover:text-white underline underline-offset-2 font-semibold"
+                              >
+                                <span>
+                                  ¿Prefieres hablar antes sin dejar correo?
+                                  WhatsApp directo →
+                                </span>
+                              </a>
+                            </div>
                           </form>
                         ) : (
                           <button
@@ -1372,6 +1418,16 @@ export default function HomePageV2() {
             </div>
 
             <form onSubmit={handleRunBecScan} className="mt-5">
+              <div className="mb-3 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-[11px] sm:text-xs text-emerald-200 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-white">
+                    100% Anónimo y Pasivo:
+                  </strong>{" "}
+                  No pide correo ni credenciales. Solo verifica registros DNS
+                  públicos de internet (igual que MXToolbox o Google).
+                </span>
+              </div>
               <label className="block text-xs font-medium text-white/75 mb-2">
                 Ingresa el dominio corporativo a evaluar:
               </label>
@@ -1537,9 +1593,9 @@ export default function HomePageV2() {
                     >
                       <div className="text-xs text-white/90">
                         <strong className="text-emerald-300 block">
-                          ¿Deseas recibir el informe ejecutivo y plan de remediación?
+                          ¿Deseas recibir el informe ejecutivo PDF y plan de remediación?
                         </strong>
-                        Déjanos solo tu correo corporativo:
+                        Envío único confidencial por Rodrigo Díaz (cero listas masivas):
                       </div>
                       <div className="flex items-center gap-1.5 sm:w-72">
                         <input
@@ -1580,6 +1636,17 @@ export default function HomePageV2() {
           </div>
         </div>
       )}
+
+      {/* 6. MODAL EJECUTIVO DE RESPALDO HUMANO, NDA & CASOS REALES AUDITABLES (SOL-0427) */}
+      <KeystoneExecutiveTrustModal
+        open={trustModalOpen}
+        onClose={() => setTrustModalOpen(false)}
+        whatsappHref={`https://wa.me/${
+          siteConfig.whatsappNumber || "56930640431"
+        }?text=${encodeURIComponent(
+          "Hola Rodrigo, revisé keystoneadvisors.cl y me gustaría conversar directamente contigo."
+        )}`}
+      />
     </main>
   );
 }
