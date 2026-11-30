@@ -219,14 +219,14 @@ export const DEFAULT_PARTNERS_MARQUEE: PartnerMarqueeItem[] = [
     icon: "award",
   },
   {
-    name: "FALP CHILE",
-    role: "Cliente Salud & Alta Complejidad",
-    icon: "shield",
+    name: "AUTOPLANET",
+    role: "Microservicios, SAP & FinOps GCP/Azure",
+    icon: "layers",
   },
   {
-    name: "AUTOPLANET",
-    role: "Cliente Retail Automotriz · Chile",
-    icon: "layers",
+    name: "SALUD & CONVENIOS",
+    role: "Portales Autoatención Salesforce · Chile",
+    icon: "shield",
   },
   {
     name: "AGENTFORCE & FSC",

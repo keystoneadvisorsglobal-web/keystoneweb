@@ -609,7 +609,7 @@ export default function HomePageV2() {
               type="button"
               onClick={() => setTrustModalOpen(true)}
               className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-400 text-emerald-200 hover:text-[#020617] border border-emerald-400/35 text-[10.5px] sm:text-xs font-bold transition-all"
-              title="Socio Oficial Salesforce AppExchange · Clientes: Banco Vimenca, FALP, AutoPlanet"
+              title="Socio Oficial Salesforce AppExchange · Clientes: Banco Vimenca, AutoPlanet y Salud en Chile"
             >
               <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-300 group-hover:text-[#020617] shrink-0" />
               <span className="sm:hidden">Clientes</span>
@@ -893,11 +893,11 @@ export default function HomePageV2() {
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span className="sm:hidden">
-                    Partner Salesforce · Clientes: Vimenca, FALP, AutoPlanet →
+                    Partner Salesforce · Casos: Vimenca, AutoPlanet & Salud →
                   </span>
                   <span className="hidden sm:inline">
-                    Partner Oficial Salesforce · Clientes: Banco Vimenca, FALP,
-                    AutoPlanet →
+                    Partner Oficial Salesforce · Clientes: Banco Vimenca,
+                    AutoPlanet & Salud →
                   </span>
                 </button>
               </div>
