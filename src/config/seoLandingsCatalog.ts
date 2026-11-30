@@ -66,9 +66,9 @@ export const SEO_LANDINGS_CATALOG: Record<SeoLandingConfig["slug"], SeoLandingCo
     pillarLabel: "Digital Core",
     activeChapter: 1,
     metaTitle:
-      "Consultoría Salesforce FSC, Agentforce & Quick Starter | Chile y Latam | Keystone Advisors",
+      "Consultoría Salesforce FSC & Agentforce | Keystone Advisors",
     metaDescription:
-      "Implementación certificada de Salesforce Financial Services Cloud (FSC), Agentforce, OmniStudio y paquetes cerrados Starter desde USD $2.490 en Chile, Caribe y Norteamérica.",
+      "Implementación certificada de Salesforce Financial Services Cloud (FSC), Agentforce, OmniStudio y paquetes Starter desde USD $2.490 en Chile y América.",
     metaKeywords: [
       "consultoría salesforce chile",
       "salesforce financial services cloud fsc",
@@ -205,9 +205,9 @@ export const SEO_LANDINGS_CATALOG: Record<SeoLandingConfig["slug"], SeoLandingCo
     pillarLabel: "DeepShield",
     activeChapter: 2,
     metaTitle:
-      "Ciberseguridad Anti-Fraude BEC, DMARC, Red Teaming IA & Custodia de Pagos | Keystone DeepShield",
+      "Ciberseguridad Anti-Fraude BEC & DMARC | Keystone DeepShield",
     metaDescription:
-      "Proteja la tesorería y reputación de su empresa frente al Fraude del CEO (BEC), suplantación de correo DMARC, Vishing con IA y desvíos de transferencias. Escáner gratuito en vivo.",
+      "Blindaje contra Fraude del CEO (BEC), suplantación de correo DMARC, Vishing IA y custodia de pagos empresariales. Escáner DNS gratuito en vivo.",
     metaKeywords: [
       "fraude del ceo bec chile",
       "auditoría dmarc spf dkim",
@@ -345,9 +345,9 @@ export const SEO_LANDINGS_CATALOG: Record<SeoLandingConfig["slug"], SeoLandingCo
     pillarLabel: "KeyHub",
     activeChapter: 3,
     metaTitle:
-      "KeyHub SaaS | Control de Horas, Contratos, Kanban GitFlow & 14 Agentes IA | Keystone Advisors",
+      "KeyHub SaaS | Horas, Kanban GitFlow & 14 Agentes IA | Keystone",
     metaDescription:
-      "Plataforma SaaS de gobierno de ingeniería y proyectos TI desde USD $8/usuario: Kanban conectado a GitFlow, auditoría forense de horas, contratos digitales y 14 Agentes IA con 97% ahorro de tokens.",
+      "Plataforma SaaS de gobierno TI desde USD $8/usuario: Kanban con GitFlow, auditoría forense de horas, contratos digitales y 14 Agentes IA.",
     metaKeywords: [
       "software control de horas consultoría",
       "plataforma gestión proyectos ti kanban",
@@ -485,9 +485,9 @@ export const SEO_LANDINGS_CATALOG: Record<SeoLandingConfig["slug"], SeoLandingCo
     pillarLabel: "Digital Core",
     activeChapter: 1,
     metaTitle:
-      "Squads Senior + IA & Desarrollo de Software Nearshore/Offshore | Chile y América | Keystone Advisors",
+      "Squads Senior + IA & Software Nearshore | Keystone Advisors",
     metaDescription:
-      "Células híbridas de ingeniería senior potenciadas por Agentes IA desde USD $2.750/mes en huso horario de América. Especialistas en Salesforce Apex/FSC, Cloud, PHP, Python, SAP y APIs.",
+      "Células híbridas de ingeniería senior potenciadas por Agentes IA desde USD $2.750/mes en huso horario de América: Salesforce, Cloud, PHP, Python y SAP.",
     metaKeywords: [
       "desarrollo software nearshore chile",
       "squads ágiles con inteligencia artificial",

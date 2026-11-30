@@ -141,11 +141,27 @@ function ksRunLocalSeoAudit(): array {
         $hasJsonLd = (stripos($html, 'application/ld+json') !== false);
 
         $expectedCan = KS_CANONICAL_BASE . $path;
+        $titleLen = mb_strlen($title);
+        $descLen = mb_strlen($desc);
+        $titleOk = ($title !== '' && $titleLen <= 68);
+        $descOk = ($desc !== '' && $descLen <= 165);
+        $canOk = ($canonical === $expectedCan);
+
+        $issues = [];
+        if (!$exists) $issues[] = 'Archivo HTML no encontrado';
+        if ($title === '') $issues[] = 'Falta <title>';
+        elseif ($titleLen > 68) $issues[] = "Title largo ({$titleLen}c > 68c máx.)";
+        if ($desc === '') $issues[] = 'Falta meta description';
+        elseif ($descLen > 165) $issues[] = "Meta description larga ({$descLen}c > 165c máx.)";
+        if (!$canOk) $issues[] = 'Canonical distinta a ' . $expectedCan;
+        if (!$hasH1) $issues[] = 'Falta encabezado H1';
+        if (!$hasJsonLd) $issues[] = 'Falta Schema JSON-LD';
+
         $checks = [
             $exists,
-            $title !== '' && mb_strlen($title) <= 68,
-            $desc !== '' && mb_strlen($desc) <= 165,
-            $canonical === $expectedCan,
+            $titleOk,
+            $descOk,
+            $canOk,
             $hasH1,
             $hasJsonLd,
         ];
@@ -161,12 +177,15 @@ function ksRunLocalSeoAudit(): array {
             'url' => $expectedCan,
             'exists' => $exists,
             'title' => $title,
-            'title_len' => mb_strlen($title),
-            'desc_len' => mb_strlen($desc),
+            'title_len' => $titleLen,
+            'title_ok' => $titleOk,
+            'desc_len' => $descLen,
+            'desc_ok' => $descOk,
             'canonical' => $canonical,
-            'canonical_ok' => ($canonical === $expectedCan),
+            'canonical_ok' => $canOk,
             'has_h1' => $hasH1,
             'has_jsonld' => $hasJsonLd,
+            'issues' => $issues,
         ];
     }
 
@@ -182,6 +201,8 @@ function ksRunLocalSeoAudit(): array {
 
     return [
         'score' => $score,
+        'passed_checks' => $passedChecks,
+        'total_checks' => $totalChecks,
         'has_sitemap' => $hasSitemap,
         'has_robots' => $hasRobots,
         'has_llms_txt' => $hasLlms,
@@ -262,10 +283,15 @@ if ($method === 'GET') {
         ]);
 
         if ($totRes['code'] === 403) {
+            $apiErrMsg = (string)($totRes['body']['error']['message'] ?? '');
+            $isServiceDisabled = stripos($apiErrMsg, 'has not been used') !== false || stripos($apiErrMsg, 'disabled') !== false;
             AdminCore::jsonOk([
                 'connected' => false,
-                'reason' => 'insufficient_scope_or_property',
-                'message' => 'La cuenta Google autenticada (' . $tok['account_email'] . ') requiere autorizar el permiso Search Console o ser propietaria de ' . $siteUrl . '. Pulse Reconectar OAuth.',
+                'oauth_authorized' => true,
+                'reason' => $isServiceDisabled ? 'api_service_disabled' : 'insufficient_scope_or_property',
+                'message' => $isServiceDisabled
+                    ? 'OAuth autorizado (' . $tok['account_email'] . '), pero Google Search Console API aún está propagando su activación en Google Cloud. Recargue en 1 minuto.'
+                    : 'OAuth autorizado (' . $tok['account_email'] . '), pero esta cuenta no figura como propietaria de ' . $siteUrl . ' en Google Search Console.',
                 'account_email' => $tok['account_email'],
                 'connect_url' => '/api/admin/oauth_google_ads.php?action=connect&from=analytics',
                 'local_audit' => $audit,
@@ -274,6 +300,7 @@ if ($method === 'GET') {
 
         AdminCore::jsonOk([
             'connected' => true,
+            'oauth_authorized' => true,
             'property' => $siteUrl,
             'account_email' => $tok['account_email'],
             'connect_url' => '/api/admin/oauth_google_ads.php?action=connect&from=analytics',
