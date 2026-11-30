@@ -230,7 +230,7 @@ export default function KeystoneLivingBrandV2({
       {/* Responsive Dimensions: compact on smartphone portrait so header stays on 1 clean line, full +30% 4K presence on sm/lg */}
       <canvas
         ref={canvasRef}
-        className="w-[188px] h-[48px] sm:w-[405px] sm:h-[103px] lg:w-[440px] lg:h-[112px] block drop-shadow-[0_0_12px_rgba(125,211,252,0.28)] drop-shadow-[0_3px_14px_rgba(2,8,23,0.95)]"
+        className="ks-brand-canvas w-[188px] h-[48px] sm:w-[405px] sm:h-[103px] lg:w-[440px] lg:h-[112px] block drop-shadow-[0_0_12px_rgba(125,211,252,0.28)] drop-shadow-[0_3px_14px_rgba(2,8,23,0.95)]"
       />
     </button>
   );

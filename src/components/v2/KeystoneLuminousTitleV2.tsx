@@ -51,7 +51,7 @@ export default function KeystoneLuminousTitleV2({
           borderColor: hdr.kickerBorder,
           color: hdr.kickerColor,
         }}
-        className={`relative z-10 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full border font-bold uppercase tracking-[0.13em] sm:tracking-[0.16em] backdrop-blur-md ${
+        className={`ks-pillar-kicker relative z-10 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full border font-bold uppercase tracking-[0.13em] sm:tracking-[0.16em] backdrop-blur-md ${
           compact ? "text-[8.5px] sm:text-[9.5px] mb-1" : "text-[9px] sm:text-[11px] mb-1.5 sm:mb-2.5"
         }`}
       >
@@ -70,7 +70,7 @@ export default function KeystoneLuminousTitleV2({
           color: "transparent",
           filter: "drop-shadow(0 4px 16px rgba(0, 0, 0, 0.95))",
         }}
-        className={`relative z-10 font-extrabold tracking-[0.01em] sm:tracking-[0.02em] leading-snug sm:leading-tight transition-transform duration-300 group-hover:scale-[1.01] ${
+        className={`ks-pillar-title relative z-10 font-extrabold tracking-[0.01em] sm:tracking-[0.02em] leading-snug sm:leading-tight transition-transform duration-300 group-hover:scale-[1.01] ${
           compact
             ? "text-[14.5px] sm:text-2xl lg:text-[28px]"
             : "text-[16.5px] sm:text-4xl lg:text-[42px] max-w-[310px] sm:max-w-none"
@@ -86,7 +86,7 @@ export default function KeystoneLuminousTitleV2({
             WebkitFontSmoothing: "antialiased",
             textShadow: "0 2px 12px rgba(0, 0, 0, 0.95)",
           }}
-          className="hidden sm:block relative z-10 mt-2 max-w-2xl text-xs sm:text-sm lg:text-[15px] font-medium text-slate-200/90 leading-relaxed"
+          className="ks-landscape-hide hidden sm:block relative z-10 mt-2 max-w-2xl text-xs sm:text-sm lg:text-[15px] font-medium text-slate-200/90 leading-relaxed"
         >
           {hdr.subheadline}
         </p>
