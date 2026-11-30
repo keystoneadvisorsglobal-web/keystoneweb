@@ -213,7 +213,19 @@ $sessStmt = $db->prepare("
 $sessStmt->execute([$cutoffExpr]);
 $recentJourneys = $sessStmt->fetchAll();
 
+foreach ($recentJourneys as &$rj) {
+    $rj['started_at_utc'] = $rj['started_at'];
+    $rj['started_at'] = AdminCore::toChileTime($rj['started_at'] ?? null);
+}
+unset($rj);
+
+foreach ($aiSeoBots as &$botRow) {
+    $botRow['last_seen'] = AdminCore::toChileTime($botRow['last_seen'] ?? null);
+}
+unset($botRow);
+
 AdminCore::jsonOk([
+    'timezone' => 'America/Santiago',
     'days' => $days,
     'summary' => [
         'unique_sessions' => $uniqueSessions,

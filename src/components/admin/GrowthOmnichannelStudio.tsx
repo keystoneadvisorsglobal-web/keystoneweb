@@ -20,6 +20,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import EmailCadenceStudio from "@/components/admin/EmailCadenceStudio";
+import { formatChileTime } from "@/utils/chileTime";
 
 interface GoogleAdsStatus {
   customer_id: string;
@@ -1820,7 +1821,7 @@ export default function GrowthOmnichannelStudio({
                       )}
                     </div>
                     <span className="text-[11px] text-white/45">
-                      {r.received_at}
+                      {formatChileTime(r.received_at)}
                     </span>
                   </div>
                   <div className="text-xs font-semibold text-sky-200">
@@ -1887,7 +1888,7 @@ export default function GrowthOmnichannelStudio({
                       <td className="py-2.5 font-mono text-white/80">
                         {al.order_ref}
                         <div className="text-[10px] text-white/45">
-                          {al.created_at}
+                          {formatChileTime(al.created_at)}
                         </div>
                       </td>
                       <td>
