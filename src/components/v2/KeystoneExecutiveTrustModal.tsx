@@ -55,35 +55,35 @@ export const VERIFIED_KEYSTONE_CASES: VerifiedCaseStudy[] = [
     liveUrlLabel: "Verificar credencial Salesforce Partner en AppExchange",
   },
   {
-    id: "case-falp-chile",
-    sector: "Salud & Alta Complejidad",
+    id: "case-salud-convenios-chile",
+    sector: "Salud & Convenios Corporativos",
     country: "Chile",
-    clientLabel: "FALP · Fundación Arturo López Pérez",
-    practice: "Arquitectura CRM, Integraciones Críticas & Gobierno de Datos",
+    clientLabel: "Institución Líder de Salud & Convenios",
+    practice: "Salesforce Cloud · Nube de Convenios & Portales de Autoatención",
     challenge:
-      "Evolución tecnológica e integración sobre ecosistemas clínicos e institucionales de misión crítica, donde la continuidad operativa y el resguardo de información sensible son intransables.",
+      "Modernización integral en Salesforce de su ecosistema de convenios empresariales y atención a afiliados bajo estrictas exigencias de continuidad operativa y confidencialidad de datos sensibles.",
     outcome:
-      "Acompañamiento arquitectónico senior bajo estrictos acuerdos de confidencialidad, trazabilidad técnica y altos estándares de seguridad normativa.",
-    metricBadge: "Institución líder oncológica en Chile · Continuidad crítica",
+      "Actualización evolutiva de la nube de convenios y despliegue de portales digitales de autoatención en producción, agilizando la gestión autónoma de empresas y beneficiarios.",
+    metricBadge: "Nube de Convenios & Portales Autoatención en Producción",
   },
   {
     id: "case-autoplanet-chile",
     sector: "Retail Automotriz Regional",
     country: "Chile",
     clientLabel: "AutoPlanet",
-    practice: "Ingeniería Senior CRM, Integración Corporativa & Escala B2C/B2B",
+    practice: "Microservicios, Integraciones SAP & FinOps Multi-Cloud (GCP / Azure)",
     challenge:
-      "Optimización de flujos comerciales, atención omnicanal e integración con sistemas core para sostener un alto volumen transaccional en su red de sucursales y canales digitales.",
+      "Orquestación de servicios de alto volumen transaccional conectados al ERP corporativo SAP y control eficiente del gasto de infraestructura en nubes públicas.",
     outcome:
-      "Células senior de ingeniería entregando velocidad de ciclo, estabilidad en producción y evolución continua alineada a indicadores de negocio.",
-    metricBadge: "Líder retail automotriz en Chile · Alta escala operativa",
+      "Desarrollo de arquitectura de microservicios, integraciones críticas con SAP y configuración junto a optimización de costos de facturación cloud (FinOps) sobre Google Cloud (GCP) y Microsoft Azure.",
+    metricBadge: "Microservicios + SAP · Optimización FinOps en GCP & Azure",
   },
 ];
 
 export const ADDITIONAL_VERIFIED_ECOSYSTEM = [
   { name: "Banco Vimenca", detail: "Banca FSC · Rep. Dominicana" },
-  { name: "FALP", detail: "Salud & Clínica · Chile" },
-  { name: "AutoPlanet", detail: "Retail Automotriz · Chile" },
+  { name: "AutoPlanet", detail: "Microservicios, SAP & FinOps GCP/Azure · Chile" },
+  { name: "Sector Salud Chile", detail: "Nube de Convenios & Portales Salesforce" },
   { name: "SinNotario.cl", detail: "LegalTech & FEA · Chile" },
   { name: "Surges Capacitaciones", detail: "Integración SENCE · Chile" },
 ];
