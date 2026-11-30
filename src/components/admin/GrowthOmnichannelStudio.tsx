@@ -18,6 +18,8 @@ import {
   Video,
   UserCheck,
   TrendingUp,
+  MessageCircle,
+  FileDown,
 } from "lucide-react";
 import EmailCadenceStudio from "@/components/admin/EmailCadenceStudio";
 import { formatChileTime } from "@/utils/chileTime";
@@ -65,6 +67,9 @@ interface B2BProspectRow {
   domain: string;
   company: string;
   role_title: string;
+  phone?: string;
+  lead_origin?: string;
+  suggested_corp_domain?: string;
   country: string;
   pillar: string;
   service_name: string;
@@ -207,6 +212,9 @@ export default function GrowthOmnichannelStudio({
 
   const [campaigns, setCampaigns] = useState<GrowthCampaignItem[]>([]);
   const [prospects, setProspects] = useState<B2BProspectRow[]>([]);
+  const [knownDomains, setKnownDomains] = useState<
+    Array<{ domain: string; company: string }>
+  >([]);
   const [outboundLogs, setOutboundLogs] = useState<OutboundDispatchRow[]>([]);
   const [replies, setReplies] = useState<EmailReplyRow[]>([]);
   const [attributedLeads, setAttributedLeads] = useState<AttributedLeadRow[]>([]);
@@ -230,9 +238,9 @@ export default function GrowthOmnichannelStudio({
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [bannerStyleHint, setBannerStyleHint] = useState("");
 
-  // Outbound & Trojan DNS States
+  // Outbound & Trojan DNS + BEC PDF Sender States (SOL-0426)
   const [prospectFilterStatus, setProspectFilterStatus] = useState<
-    "ALL" | "NUEVO" | "CONTACTED"
+    "ALL" | "INBOUND" | "NUEVO" | "CONTACTED"
   >("NUEVO");
   const [prospectCountry, setProspectCountry] = useState("ALL");
   const [prospectSearch, setProspectSearch] = useState("");
@@ -240,10 +248,14 @@ export default function GrowthOmnichannelStudio({
     useState<B2BProspectRow | null>(null);
   const [outEmail, setOutEmail] = useState("");
   const [outName, setOutName] = useState("");
+  const [outPhone, setOutPhone] = useState("");
   const [outSubject, setOutSubject] = useState("");
   const [outBody, setOutBody] = useState("");
+  const [outAttachBecPdf, setOutAttachBecPdf] = useState(false);
+  const [outBecDomain, setOutBecDomain] = useState("");
   const [scanningDomainId, setScanningDomainId] = useState<number | null>(null);
   const [sendingOutbound, setSendingOutbound] = useState(false);
+  const [sendingWaBec, setSendingWaBec] = useState(false);
 
   // Bulk Import Modal State
   const [showBulkModal, setShowBulkModal] = useState(false);
@@ -272,6 +284,9 @@ export default function GrowthOmnichannelStudio({
         if (data.google_ads) setGadsStatus(data.google_ads);
         setCampaigns(data.growth_campaigns || []);
         setProspects(data.b2b_prospects || []);
+        if (Array.isArray(data.known_domains)) {
+          setKnownDomains(data.known_domains);
+        }
         setOutboundLogs(data.outbound_dispatches || []);
         setReplies(data.replies || []);
         setAttributedLeads(data.attributed_leads || []);
@@ -291,20 +306,40 @@ export default function GrowthOmnichannelStudio({
   }, [fetchGrowthState]);
 
   const uncontactedCount = useMemo(
-    () => prospects.filter((p) => (p.status || "NUEVO") === "NUEVO").length,
+    () =>
+      prospects.filter(
+        (p) =>
+          (p.lead_origin || "OUTBOUND_PROSPECT") === "OUTBOUND_PROSPECT" &&
+          (p.status || "NUEVO") === "NUEVO"
+      ).length,
+    [prospects]
+  );
+
+  const inboundCount = useMemo(
+    () =>
+      prospects.filter(
+        (p) => (p.lead_origin || "INBOUND_WEB") === "INBOUND_WEB"
+      ).length,
     [prospects]
   );
 
   const filteredProspects = useMemo(() => {
     return prospects.filter((p) => {
       const st = (p.status || "NUEVO").toUpperCase();
-      if (prospectFilterStatus === "NUEVO" && st !== "NUEVO") return false;
+      const orig = (p.lead_origin || "OUTBOUND_PROSPECT").toUpperCase();
+      if (prospectFilterStatus === "INBOUND" && orig !== "INBOUND_WEB")
+        return false;
+      if (
+        prospectFilterStatus === "NUEVO" &&
+        (orig !== "OUTBOUND_PROSPECT" || st !== "NUEVO")
+      )
+        return false;
       if (prospectFilterStatus === "CONTACTED" && st === "NUEVO") return false;
       if (prospectCountry !== "ALL" && p.country !== prospectCountry)
         return false;
       if (prospectSearch.trim() !== "") {
         const q = prospectSearch.toLowerCase();
-        const hay = `${p.contact_name} ${p.company} ${p.email} ${p.role_title} ${p.service_name}`.toLowerCase();
+        const hay = `${p.contact_name} ${p.company} ${p.email} ${p.domain} ${p.suggested_corp_domain || ""} ${p.role_title} ${p.service_name}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -488,14 +523,36 @@ export default function GrowthOmnichannelStudio({
     }
   };
 
+  const resolveProspectCorpDomain = (p: B2BProspectRow): string => {
+    const raw = (p.suggested_corp_domain || p.domain || "").toLowerCase().trim();
+    if (
+      !raw ||
+      [
+        "gmail.com",
+        "googlemail.com",
+        "hotmail.com",
+        "outlook.com",
+        "yahoo.com",
+        "icloud.com",
+        "prospeccion-linkedin.b2b",
+      ].includes(raw)
+    ) {
+      return "";
+    }
+    return raw;
+  };
+
   const handleSelectAndPrepareProspect = (p: B2BProspectRow) => {
     setSelectedProspect(p);
-    setOutEmail(p.email);
+    setOutEmail(p.email.startsWith("pendiente-correo-") ? "" : p.email);
     setOutName(p.contact_name || "Ejecutivo");
+    setOutPhone(p.phone || "");
+    const corpDom = resolveProspectCorpDomain(p);
+    setOutBecDomain(corpDom);
     const firstName = p.contact_name
       ? p.contact_name.split(" ")[0]
       : "Estimado(a)";
-    const comp = p.company || p.domain;
+    const comp = p.company || corpDom || p.domain;
     setOutSubject(`${comp} | Arquitectura ${p.service_name} · Keystone Advisors`);
     setOutBody(
       `Hola ${firstName},\n\nTe escribo directamente porque en Keystone Advisors estamos acompañando a instituciones financieras y corporativos en ${p.country || "la región"} en iniciativas de ${p.service_name}, combinando arquitectos senior con escuadrones de IA gobernados (reduciendo tiempos de ciclo en más de 60% con calidad auditada).\n\n¿Tienes 15 minutos esta semana para compartirte dos casos concretos aplicables a ${comp}?`
@@ -504,8 +561,12 @@ export default function GrowthOmnichannelStudio({
 
   const handleTrojanScanProspect = async (p: B2BProspectRow) => {
     setSelectedProspect(p);
-    setOutEmail(p.email);
+    setOutEmail(p.email.startsWith("pendiente-correo-") ? "" : p.email);
     setOutName(p.contact_name || "Ejecutivo");
+    setOutPhone(p.phone || "");
+    const targetDom = resolveProspectCorpDomain(p) || p.domain;
+    setOutBecDomain(targetDom);
+    setOutAttachBecPdf(true);
     setScanningDomainId(p.id);
     try {
       const res = await fetch("/api/admin/growth_inbox.php", {
@@ -518,7 +579,7 @@ export default function GrowthOmnichannelStudio({
         body: JSON.stringify({
           action: "scan_prospect_domain",
           lead_id: p.id,
-          domain: p.domain,
+          domain: targetDom,
         }),
       });
       const data = await res.json();
@@ -555,6 +616,8 @@ export default function GrowthOmnichannelStudio({
           recipient_name: outName.trim(),
           custom_subject: outSubject.trim(),
           custom_body: outBody.trim(),
+          attach_bec_pdf: outAttachBecPdf,
+          bec_domain: outBecDomain.trim(),
         }),
       });
       const data = await res.json();
@@ -568,6 +631,49 @@ export default function GrowthOmnichannelStudio({
       notify(err instanceof Error ? err.message : "Fallo despacho SMTP");
     } finally {
       setSendingOutbound(false);
+    }
+  };
+
+  const handleSendWhatsAppBecPdf = async () => {
+    if (!outBecDomain.trim()) {
+      notify("Indique el dominio corporativo a auditar para generar el PDF.");
+      return;
+    }
+    if (!outPhone.trim()) {
+      notify("Indique el número de WhatsApp destino (ej: +569... o +52...).");
+      return;
+    }
+    setSendingWaBec(true);
+    try {
+      const res = await fetch("/api/admin/leads.php", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify({
+          action: "send_bec_dossier",
+          lead_id: selectedProspect?.id || 0,
+          domain: outBecDomain.trim(),
+          to_email: outEmail.trim(),
+          to_whatsapp: outPhone.trim(),
+          recipient_name: outName.trim(),
+          company_name: selectedProspect?.company || "",
+          channels: ["whatsapp"],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Error enviando PDF por WhatsApp");
+      }
+      notify(data.message);
+      await fetchGrowthState();
+      onRefreshGlobalData?.();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Fallo WhatsApp PDF");
+    } finally {
+      setSendingWaBec(false);
     }
   };
 
@@ -1515,8 +1621,9 @@ export default function GrowthOmnichannelStudio({
 
               {/* Filtros */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div className="flex items-center gap-1 bg-black/30 p-1 rounded-xl border border-white/10">
+                <div className="flex flex-wrap items-center gap-1 bg-black/30 p-1 rounded-xl border border-white/10">
                   {[
+                    { id: "INBOUND", label: `Inbound Web (${inboundCount})` },
                     { id: "NUEVO", label: `Por Contactar (${uncontactedCount})` },
                     { id: "CONTACTED", label: "En Seguimiento" },
                     { id: "ALL", label: "Todos" },
@@ -1526,10 +1633,10 @@ export default function GrowthOmnichannelStudio({
                       type="button"
                       onClick={() =>
                         setProspectFilterStatus(
-                          f.id as "ALL" | "NUEVO" | "CONTACTED"
+                          f.id as "ALL" | "INBOUND" | "NUEVO" | "CONTACTED"
                         )
                       }
-                      className={`flex-1 py-1 rounded-lg text-[10.5px] font-bold ${
+                      className={`flex-1 py-1 px-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap ${
                         prospectFilterStatus === f.id
                           ? "bg-white text-[#0A0E15]"
                           : "text-white/60"
@@ -1691,7 +1798,7 @@ export default function GrowthOmnichannelStudio({
               />
 
               <textarea
-                rows={8}
+                rows={7}
                 required
                 value={outBody}
                 onChange={(e) => setOutBody(e.target.value)}
@@ -1699,16 +1806,84 @@ export default function GrowthOmnichannelStudio({
                 className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white leading-relaxed"
               />
 
-              <button
-                type="submit"
-                disabled={sendingOutbound}
-                className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#0A0E15] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" />
-                {sendingOutbound
-                  ? "Despachando vía Titan SMTP..."
-                  : "Enviar Correo con Telemetría y Marcar Contactado"}
-              </button>
+              {/* Bloque Adjunto Dosier PDF BEC + Envío WhatsApp PDF 1-Clic (SOL-0426) */}
+              <div className="p-3 rounded-xl bg-emerald-500/[0.07] border border-emerald-400/30 space-y-2.5">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-emerald-200">
+                  <input
+                    type="checkbox"
+                    checked={outAttachBecPdf}
+                    onChange={(e) => setOutAttachBecPdf(e.target.checked)}
+                    className="rounded border-emerald-400/50 bg-black/50 text-emerald-400"
+                  />
+                  <span>
+                    Adjuntar Dosier Pericial BEC en PDF (
+                    <code>Dosier_BEC_{outBecDomain || "dominio"}.pdf</code>)
+                  </span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <span className="block text-[10px] uppercase text-white/50 mb-1">
+                      Dominio Corporativo a Auditar
+                    </span>
+                    <input
+                      type="text"
+                      list="ks-growth-known-domains"
+                      value={outBecDomain}
+                      onChange={(e) => setOutBecDomain(e.target.value)}
+                      placeholder="Ej: inmotion.com.do, falp.org..."
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-emerald-400/30 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-white/50 mb-1">
+                      WhatsApp Destino (opcional PDF)
+                    </span>
+                    <input
+                      type="text"
+                      value={outPhone}
+                      onChange={(e) => setOutPhone(e.target.value)}
+                      placeholder="+52555... / +569..."
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs font-mono text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <datalist id="ks-growth-known-domains">
+                {knownDomains.map((kd) => (
+                  <option key={kd.domain} value={kd.domain}>
+                    {kd.company ? `${kd.company} (${kd.domain})` : kd.domain}
+                  </option>
+                ))}
+              </datalist>
+
+              <div className="space-y-2">
+                <button
+                  type="submit"
+                  disabled={sendingOutbound}
+                  className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#0A0E15] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {sendingOutbound
+                    ? "Despachando vía Titan SMTP..."
+                    : outAttachBecPdf
+                    ? "Enviar Correo + Dosier PDF BEC Adjunto"
+                    : "Enviar Correo con Telemetría y Marcar Contactado"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={sendingWaBec}
+                  onClick={handleSendWhatsAppBecPdf}
+                  className="w-full py-2 rounded-xl bg-sky-400/20 hover:bg-sky-300 text-sky-200 hover:text-[#0A0E15] border border-sky-400/35 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  {sendingWaBec
+                    ? "Generando y enviando PDF por WhatsApp..."
+                    : "Enviar Dosier BEC en PDF por WhatsApp (1-Clic)"}
+                </button>
+              </div>
             </form>
 
             {/* Bitácora de Aperturas y Clics */}
@@ -1820,9 +1995,55 @@ export default function GrowthOmnichannelStudio({
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-white/45">
-                      {formatChileTime(r.received_at)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const domPart = r.sender_email.includes("@")
+                            ? r.sender_email.split("@")[1].toLowerCase()
+                            : "";
+                          const isGen = [
+                            "gmail.com",
+                            "hotmail.com",
+                            "outlook.com",
+                            "yahoo.com",
+                            "icloud.com",
+                          ].includes(domPart);
+                          const matched = prospects.find(
+                            (p) =>
+                              p.email.toLowerCase() ===
+                              r.sender_email.toLowerCase()
+                          );
+                          setSelectedProspect(matched || null);
+                          setOutEmail(r.sender_email);
+                          setOutName(r.sender_name || "Ejecutivo");
+                          setOutPhone(matched?.phone || "");
+                          setOutBecDomain(
+                            matched?.suggested_corp_domain ||
+                              (!isGen ? domPart : "")
+                          );
+                          setOutAttachBecPdf(true);
+                          setOutSubject(
+                            `Dosier Ejecutivo Anti-BEC & Autenticación DNS · ${
+                              matched?.company || (!isGen ? domPart : "Keystone Advisors")
+                            }`
+                          );
+                          setOutBody(
+                            `Hola ${
+                              (r.sender_name || "").split(" ")[0] || "Estimado(a)"
+                            },\n\nGracias por tu mensaje. Te comparto adjunto en PDF el Dosier Ejecutivo de Exposición Anti-BEC y Autenticación DNS de tu dominio corporativo, evaluado de forma 100% pasiva y confidencial.\n\nQuedo atento por si revisamos los hallazgos 15 minutos esta semana.`
+                          );
+                          setSubTab("outbound");
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-300 text-emerald-200 hover:text-[#0A0E15] border border-emerald-400/30 text-[10.5px] font-bold transition-colors flex items-center gap-1"
+                      >
+                        <FileDown className="w-3 h-3" />
+                        <span>Enviar Informe BEC</span>
+                      </button>
+                      <span className="text-[11px] text-white/45">
+                        {formatChileTime(r.received_at)}
+                      </span>
+                    </div>
                   </div>
                   <div className="text-xs font-semibold text-sky-200">
                     {r.subject}
