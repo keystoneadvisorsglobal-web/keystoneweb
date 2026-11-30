@@ -34,10 +34,10 @@ export default function KeystoneLuminousTitleV2({
         compact ? "py-0.5" : "py-2"
       } ${onClick ? "cursor-pointer" : ""}`}
     >
-      {/* Subtle dark readability cushion */}
+      {/* Subtle dark readability cushion (ultra-light on mobile so 3D tunnel stays unobstructed) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-10 -inset-y-3 rounded-full"
+        className="pointer-events-none absolute -inset-x-6 sm:-inset-x-10 -inset-y-1 sm:-inset-y-3 rounded-full opacity-45 sm:opacity-100"
         style={{
           background:
             "radial-gradient(ellipse at 50% 50%, rgba(2, 6, 18, 0.80) 0%, rgba(2, 6, 18, 0.35) 60%, transparent 85%)",
@@ -51,15 +51,15 @@ export default function KeystoneLuminousTitleV2({
           borderColor: hdr.kickerBorder,
           color: hdr.kickerColor,
         }}
-        className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border font-bold uppercase tracking-[0.16em] backdrop-blur-md ${
-          compact ? "text-[9.5px] mb-1.5" : "text-[10.5px] sm:text-[11px] mb-2.5"
+        className={`relative z-10 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full border font-bold uppercase tracking-[0.13em] sm:tracking-[0.16em] backdrop-blur-md ${
+          compact ? "text-[8.5px] sm:text-[9.5px] mb-1" : "text-[9px] sm:text-[11px] mb-1.5 sm:mb-2.5"
         }`}
       >
-        <Sparkles className="w-3 h-3 shrink-0" />
+        <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
         <span>{hdr.kicker}</span>
       </div>
 
-      {/* Main Headline — Never clipped, crisp metallic-jewel gradient */}
+      {/* Main Headline — Compact & airy on smartphone so 3D hologram & tunnel shine */}
       <h2
         style={{
           textRendering: "geometricPrecision",
@@ -70,10 +70,10 @@ export default function KeystoneLuminousTitleV2({
           color: "transparent",
           filter: "drop-shadow(0 4px 16px rgba(0, 0, 0, 0.95))",
         }}
-        className={`relative z-10 font-extrabold tracking-[0.02em] leading-tight transition-transform duration-300 group-hover:scale-[1.01] ${
+        className={`relative z-10 font-extrabold tracking-[0.01em] sm:tracking-[0.02em] leading-snug sm:leading-tight transition-transform duration-300 group-hover:scale-[1.01] ${
           compact
-            ? "text-lg sm:text-2xl lg:text-[28px]"
-            : "text-2xl sm:text-4xl lg:text-[42px]"
+            ? "text-[14.5px] sm:text-2xl lg:text-[28px]"
+            : "text-[16.5px] sm:text-4xl lg:text-[42px] max-w-[310px] sm:max-w-none"
         }`}
       >
         {secondaryText || primaryText}
@@ -86,7 +86,7 @@ export default function KeystoneLuminousTitleV2({
             WebkitFontSmoothing: "antialiased",
             textShadow: "0 2px 12px rgba(0, 0, 0, 0.95)",
           }}
-          className="relative z-10 mt-2 max-w-2xl text-xs sm:text-sm lg:text-[15px] font-medium text-slate-200/90 leading-relaxed"
+          className="hidden sm:block relative z-10 mt-2 max-w-2xl text-xs sm:text-sm lg:text-[15px] font-medium text-slate-200/90 leading-relaxed"
         >
           {hdr.subheadline}
         </p>

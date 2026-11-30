@@ -1172,12 +1172,34 @@ export default function KeystoneDigitalTunnelEngine({
     };
     window.addEventListener("mousemove", handlePointerMove);
 
-    const handleCanvasClick = () => {
-      if (chapterRef.current >= 1 && !dissolvedRef.current && isHoveringSculpture) {
-        clickCbRef.current?.();
+    const handleCanvasClick = (e: MouseEvent) => {
+      if (chapterRef.current >= 1 && !dissolvedRef.current) {
+        if (isHoveringSculpture) {
+          clickCbRef.current?.();
+          return;
+        }
+        const rect = container.getBoundingClientRect();
+        const u = (e.clientX - rect.left) / Math.max(rect.width, 1);
+        const v = 1.0 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+        pointerVec.set(u * 2 - 1, v * 2 - 1);
+        raycaster.setFromCamera(pointerVec, camera);
+        if (raycaster.intersectObject(hitProxyMesh, false).length > 0) {
+          clickCbRef.current?.();
+        }
       }
     };
     renderer.domElement.addEventListener("click", handleCanvasClick);
+
+    const updatePortraitScale = (w: number, h: number) => {
+      const aspect = w / Math.max(h, 1);
+      // On smartphone portrait screens (aspect ~0.46), scale the 7.65m hologram cleanly inside the viewport!
+      const mobileScale = aspect < 1.0 ? Math.max(0.46, Math.min(1.0, aspect * 1.16)) : 1.0;
+      holoMesh.scale.setScalar(mobileScale);
+      hitProxyMesh.scale.setScalar(mobileScale);
+      camera.fov = aspect < 0.72 ? 52 : 44;
+      camera.updateProjectionMatrix();
+    };
+    updatePortraitScale(initW, initH);
 
     const handleResize = () => {
       if (!container) return;
@@ -1185,7 +1207,7 @@ export default function KeystoneDigitalTunnelEngine({
       const h = Math.max(container.clientHeight, 1);
       const ratio = Math.min(window.devicePixelRatio, 2.5);
       camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      updatePortraitScale(w, h);
       renderer.setSize(w, h);
 
       const rtW = Math.round(w * ratio);
