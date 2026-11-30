@@ -1190,25 +1190,36 @@ export default function KeystoneDigitalTunnelEngine({
     };
     renderer.domElement.addEventListener("click", handleCanvasClick);
 
-    const updatePortraitScale = (w: number, h: number) => {
+    const updateViewportGeometry = () => {
+      if (!container) return;
+      // Read clean visual viewport dimensions so iOS rotation (landscape -> portrait) NEVER leaves a stretched canvas!
+      const vv = typeof window !== "undefined" ? window.visualViewport : null;
+      const w = Math.max(
+        Math.round(vv?.width || window.innerWidth || container.clientWidth),
+        1
+      );
+      const h = Math.max(
+        Math.round(vv?.height || window.innerHeight || container.clientHeight),
+        1
+      );
+      const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
       const aspect = w / Math.max(h, 1);
-      // On smartphone portrait screens (aspect ~0.46), scale the 7.65m hologram cleanly inside the viewport!
-      const mobileScale = aspect < 1.0 ? Math.max(0.46, Math.min(1.0, aspect * 1.16)) : 1.0;
-      holoMesh.scale.setScalar(mobileScale);
-      hitProxyMesh.scale.setScalar(mobileScale);
+
+      // Scale hologram for both portrait smartphones (aspect < 1.0) and short landscape smartphones (h < 500px)
+      let holoScale = 1.0;
+      if (aspect < 1.0) {
+        holoScale = Math.max(0.46, Math.min(1.0, aspect * 1.16));
+      } else if (h < 500) {
+        holoScale = 0.68;
+      }
+      holoMesh.scale.setScalar(holoScale);
+      hitProxyMesh.scale.setScalar(holoScale);
+      sculptureGroup.position.y = h < 500 && aspect >= 1.0 ? 0.62 : 0.82;
+
+      camera.aspect = aspect;
       camera.fov = aspect < 0.72 ? 52 : 44;
       camera.updateProjectionMatrix();
-    };
-    updatePortraitScale(initW, initH);
-
-    const handleResize = () => {
-      if (!container) return;
-      const w = Math.max(container.clientWidth, 1);
-      const h = Math.max(container.clientHeight, 1);
-      const ratio = Math.min(window.devicePixelRatio, 2.5);
-      camera.aspect = w / h;
-      updatePortraitScale(w, h);
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, true);
 
       const rtW = Math.round(w * ratio);
       const rtH = Math.round(h * ratio);
@@ -1218,12 +1229,39 @@ export default function KeystoneDigitalTunnelEngine({
       fluidRTA.setSize(sw, sh);
       fluidRTB.setSize(sw, sh);
       fluidSimUniforms.uTexel.value.set(1 / sw, 1 / sh);
-      fluidSimUniforms.uAspect.value = w / h;
+      fluidSimUniforms.uAspect.value = aspect;
       compUniforms.uTexel.value.set(1 / sw, 1 / sh);
       compUniforms.uScreenTexel.value.set(1 / rtW, 1 / rtH);
-      compUniforms.uAspect.value = w / h;
+      compUniforms.uAspect.value = aspect;
     };
-    window.addEventListener("resize", handleResize);
+
+    updateViewportGeometry();
+
+    let rotTimers: number[] = [];
+    const handleOrientationAndResize = () => {
+      // Reset synthetic pointer NDC on rotation so camera parallax returns cleanly to center (0, 0)!
+      mouseNDCX = 0;
+      mouseNDCY = 0;
+      smoothMouseX = 0;
+      smoothMouseY = 0;
+      updateViewportGeometry();
+      rotTimers.forEach((id) => window.clearTimeout(id));
+      // Re-sample after iOS Safari finishes its 300ms rotation animation!
+      rotTimers = [
+        window.setTimeout(updateViewportGeometry, 120),
+        window.setTimeout(updateViewportGeometry, 340),
+        window.setTimeout(updateViewportGeometry, 650),
+      ];
+    };
+
+    window.addEventListener("resize", handleOrientationAndResize);
+    window.addEventListener("orientationchange", handleOrientationAndResize);
+    window.visualViewport?.addEventListener("resize", handleOrientationAndResize);
+    const resizeObs =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => updateViewportGeometry())
+        : null;
+    resizeObs?.observe(container);
 
     const dummyMatrix = new THREE.Matrix4();
     const dummyPos = new THREE.Vector3();
@@ -1516,7 +1554,11 @@ export default function KeystoneDigitalTunnelEngine({
 
     return () => {
       window.removeEventListener("mousemove", handlePointerMove);
-      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", handleOrientationAndResize);
+      window.removeEventListener("orientationchange", handleOrientationAndResize);
+      window.visualViewport?.removeEventListener("resize", handleOrientationAndResize);
+      rotTimers.forEach((id) => window.clearTimeout(id));
+      resizeObs?.disconnect();
       renderer.domElement.removeEventListener("click", handleCanvasClick);
       cancelAnimationFrame(animationId);
       if (container && renderer.domElement) {
