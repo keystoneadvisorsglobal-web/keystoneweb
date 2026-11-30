@@ -45,7 +45,10 @@ import {
   V2_CARD_SPECS,
   V2_PILLAR_HEADERS,
 } from "@/config/v2SalesCatalog";
-import KeystoneExecutiveTrustModal from "@/components/v2/KeystoneExecutiveTrustModal";
+import KeystoneExecutiveTrustModal, {
+  FOUNDER_LINKEDIN_URL,
+  OFFICIAL_SALESFORCE_APPEXCHANGE_URL,
+} from "@/components/v2/KeystoneExecutiveTrustModal";
 
 const KeystoneDigitalTunnelEngine = dynamic(
   () => import("@/components/v2/KeystoneDigitalTunnelEngine"),
@@ -601,16 +604,16 @@ export default function HomePageV2() {
               </button>
             )}
 
-            {/* Botón Respaldo Humano & Casos Reales (Visible en Móvil y Desktop — SOL-0427) */}
+            {/* Botón Respaldo Humano, Partner Salesforce & Clientes (Visible en Móvil y Desktop — SOL-0427) */}
             <button
               type="button"
               onClick={() => setTrustModalOpen(true)}
               className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-400 text-emerald-200 hover:text-[#020617] border border-emerald-400/35 text-[10.5px] sm:text-xs font-bold transition-all"
-              title="Ver equipo directivo, entidad legal en Chile y casos reales auditables"
+              title="Socio Oficial Salesforce AppExchange · Clientes: Banco Vimenca, FALP, AutoPlanet"
             >
               <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-300 group-hover:text-[#020617] shrink-0" />
-              <span className="sm:hidden">Respaldo</span>
-              <span className="hidden sm:inline">Respaldo & Casos</span>
+              <span className="sm:hidden">Clientes</span>
+              <span className="hidden sm:inline">Clientes & Respaldo</span>
             </button>
 
             <Link
@@ -889,7 +892,13 @@ export default function HomePageV2() {
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/30 text-[10.5px] sm:text-xs font-semibold text-emerald-200 transition-colors shrink-0"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Respaldo Directivo & Casos Reales →</span>
+                  <span className="sm:hidden">
+                    Partner Salesforce · Clientes: Vimenca, FALP, AutoPlanet →
+                  </span>
+                  <span className="hidden sm:inline">
+                    Partner Oficial Salesforce · Clientes: Banco Vimenca, FALP,
+                    AutoPlanet →
+                  </span>
                 </button>
               </div>
 
@@ -1127,28 +1136,43 @@ export default function HomePageV2() {
                               </p>
                             )}
                             <div className="pt-0.5 space-y-1 text-[10.5px] leading-snug text-slate-300/90">
-                              <div className="flex items-center gap-1 text-emerald-300 font-medium">
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-emerald-300 font-medium">
                                 <Lock className="w-3 h-3 shrink-0" />
                                 <span>
-                                  Bajo NDA · Atiende directo Rodrigo Díaz (Socio
-                                  Director) · Cero spam
+                                  Bajo NDA · Atiende Rodrigo Andrés Díaz Guzmán
                                 </span>
+                                <a
+                                  href={FOUNDER_LINKEDIN_URL}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sky-300 hover:text-white underline"
+                                >
+                                  (LinkedIn ↗)
+                                </a>
                               </div>
-                              <a
-                                href={`https://wa.me/${
-                                  siteConfig.whatsappNumber || "56930640431"
-                                }?text=${encodeURIComponent(
-                                  `Hola Rodrigo, vi "${card.title}" en keystoneadvisors.cl y prefiero conversar directo contigo antes de ingresar datos.`
-                                )}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-sky-300 hover:text-white underline underline-offset-2 font-semibold"
-                              >
-                                <span>
-                                  ¿Prefieres hablar antes sin dejar correo?
-                                  WhatsApp directo →
-                                </span>
-                              </a>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <a
+                                  href={`https://wa.me/${
+                                    siteConfig.whatsappNumber || "56930640431"
+                                  }?text=${encodeURIComponent(
+                                    `Hola Rodrigo, vi "${card.title}" en keystoneadvisors.cl y prefiero conversar directo contigo antes de ingresar datos.`
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-sky-300 hover:text-white underline underline-offset-2 font-semibold"
+                                >
+                                  <span>Hablar directo sin dejar correo →</span>
+                                </a>
+                                <span className="text-white/25">·</span>
+                                <a
+                                  href={OFFICIAL_SALESFORCE_APPEXCHANGE_URL}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-amber-200/90 hover:text-white underline underline-offset-2"
+                                >
+                                  Partner Salesforce ↗
+                                </a>
+                              </div>
                             </div>
                           </form>
                         ) : (
