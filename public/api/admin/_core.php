@@ -11,9 +11,9 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILE
 }
 
 class AdminCore {
-    public const CONSOLE_VERSION = '4.6.3';
-    public const CONSOLE_SOL_REF = 'SOL-0422';
-    public const CONSOLE_RELEASE_DATE = '2026-11-29';
+    public const CONSOLE_VERSION = '4.6.4';
+    public const CONSOLE_SOL_REF = 'SOL-0423';
+    public const CONSOLE_RELEASE_DATE = '2026-11-30';
 
     /**
      * Convierte un timestamp UTC ("YYYY-MM-DD HH:MM:SS") a Hora Oficial de Chile (America/Santiago).
