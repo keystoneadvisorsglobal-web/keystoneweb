@@ -252,7 +252,7 @@ export default function TrustPageClient() {
   }, []);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
+    function handleClickOutside(e: Event) {
       if (
         themeMenuRef.current &&
         !themeMenuRef.current.contains(e.target as Node)
@@ -260,8 +260,8 @@ export default function TrustPageClient() {
         setThemePickerOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside);
+    return () => document.removeEventListener("pointerdown", handleClickOutside);
   }, []);
 
   useEffect(() => {
@@ -595,6 +595,8 @@ export default function TrustPageClient() {
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-sky-300/70" />
               <input
                 type="text"
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={domainInput}
                 onChange={(e) => setDomainInput(e.target.value)}
                 placeholder="Inspeccionar otro dominio (ej. tuempresa.cl)"
@@ -602,7 +604,7 @@ export default function TrustPageClient() {
                   backgroundColor: "rgba(4, 10, 26, 0.88)",
                   backdropFilter: "blur(18px)",
                 }}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-sky-400/30 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 shadow-[0_12px_35px_rgba(0,0,0,0.65)]"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-sky-400/30 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 shadow-[0_12px_35px_rgba(0,0,0,0.65)]"
               />
             </div>
             <button

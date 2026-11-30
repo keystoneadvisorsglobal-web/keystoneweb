@@ -228,7 +228,7 @@ export default function HomePageV2() {
   }, [isDissolved, legalModal, becModalOpen]);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: Event) => {
       if (
         portalsMenuRef.current &&
         !portalsMenuRef.current.contains(e.target as Node)
@@ -242,8 +242,8 @@ export default function HomePageV2() {
         setThemePickerOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside);
+    return () => document.removeEventListener("pointerdown", handleClickOutside);
   }, []);
 
   // Seamless Infinite Vertical Circular Scroll Loop (950vh runway)
@@ -500,9 +500,10 @@ export default function HomePageV2() {
 
   return (
     <main
-      className="relative min-h-[950vh] bg-[#020510] text-white selection:bg-sky-500 selection:text-white"
+      className="relative min-h-[950vh] w-full max-w-[100vw] overflow-x-clip bg-[#020510] text-white selection:bg-sky-500 selection:text-white"
       style={{
         fontFamily: "var(--font-inter), sans-serif",
+        touchAction: "pan-y",
       }}
     >
       {/* =====================================================================
@@ -559,12 +560,12 @@ export default function HomePageV2() {
           3. EXECUTIVE HIGH-CONTRAST SPATIAL INTERFACE
       ====================================================================== */}
       <div
-        className={`pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-6 lg:px-8 lg:py-6 transition-opacity duration-700 ${
+        className={`pointer-events-none fixed inset-0 w-full max-w-[100vw] overflow-hidden z-20 flex flex-col justify-between p-2.5 sm:p-6 lg:px-8 lg:py-6 transition-opacity duration-700 ${
           hudReady ? "opacity-100" : "opacity-0"
         }`}
       >
-        {/* TOP ROW: Luminous Platinum-Sapphire Logo + Frosted Obsidian Executive Utility Bar */}
-        <div className="flex flex-nowrap sm:flex-wrap items-center sm:items-start justify-between gap-2 sm:gap-3">
+        {/* TOP ROW: Luminous Platinum-Sapphire Logo + Frosted Obsidian Executive Utility Bar (z-40 so dropdowns NEVER render behind center titles/cards!) */}
+        <div className="relative z-40 flex flex-nowrap sm:flex-wrap items-center sm:items-start justify-between gap-2 sm:gap-3 w-full">
           <div className="pointer-events-auto shrink-0">
             <KeystoneLivingBrandV2
               onSelectHome={() => jumpToChapter(0, false)}
@@ -705,10 +706,11 @@ export default function HomePageV2() {
               {themePickerOpen && (
                 <div
                   style={{
-                    backgroundColor: "rgba(4, 10, 24, 0.96)",
-                    backdropFilter: "blur(22px)",
+                    backgroundColor: "rgba(4, 10, 24, 0.98)",
+                    backdropFilter: "blur(26px)",
+                    WebkitBackdropFilter: "blur(26px)",
                   }}
-                  className="absolute right-0 top-full mt-2.5 w-64 rounded-xl border border-sky-400/25 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] z-40 text-left text-white"
+                  className="absolute right-0 top-full mt-2 w-60 sm:w-64 rounded-xl border border-sky-400/35 p-2 shadow-[0_24px_60px_rgba(0,0,0,0.95)] z-50 text-left text-white"
                 >
                   <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-sky-300/70">
                     Espectro Túnel Digital 4K
@@ -750,7 +752,7 @@ export default function HomePageV2() {
             - STATE A (Not Dissolved): Luminous Pillar Headline + Click-on-3D Trigger
             - STATE B (Dissolved): Symmetrical Sapphire-Obsidian Glass Service Cards
         ================================================================== */}
-        <div className="relative flex-1 min-h-0 flex flex-col items-center justify-center my-1 sm:my-2">
+        <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center justify-center my-1 sm:my-2">
           {!isDissolved && (
             <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-between px-0 sm:px-3">
               <button
@@ -856,7 +858,10 @@ export default function HomePageV2() {
 
           {/* STATE B: DISSOLVED REVEAL — MULTI-COLOR JEWEL SHOWCASE CARDS */}
           {activeChapterIdx >= 1 && isDissolved && activePillar.cards && (
-            <div className="pointer-events-auto w-full max-w-[1240px] mx-auto px-1.5 sm:px-5 flex-1 min-h-0 max-h-full sm:max-h-[73vh] overflow-y-auto overscroll-contain py-1">
+            <div
+              style={{ touchAction: "pan-y" }}
+              className="pointer-events-auto w-full max-w-[1240px] mx-auto px-2 sm:px-5 flex-1 min-h-0 max-h-full sm:max-h-[73vh] overflow-y-auto overflow-x-hidden overscroll-contain py-1"
+            >
               <div className="flex justify-center mb-1.5 sm:mb-4">
                 <KeystoneLuminousTitleV2
                   chapterIndex={activeChapterIdx}
@@ -1065,12 +1070,16 @@ export default function HomePageV2() {
                             <div className="flex items-center gap-1.5">
                               <input
                                 type="email"
+                                inputMode="email"
+                                autoComplete="email"
+                                autoCapitalize="none"
+                                autoCorrect="off"
                                 required
                                 autoFocus
                                 value={emailInput}
                                 onChange={(e) => setEmailInput(e.target.value)}
                                 placeholder="tu@empresa.cl"
-                                className="w-full min-w-0 px-3 py-2.5 rounded-xl bg-black/50 border border-white/30 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-sky-300"
+                                className="w-full min-w-0 px-3 py-2.5 rounded-xl bg-black/60 border border-white/30 text-base sm:text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-sky-300"
                               />
                               <button
                                 type="submit"
@@ -1135,7 +1144,7 @@ export default function HomePageV2() {
             1) Floating Sapphire-Glass Spatial Typography Menu (100% crisp legibility)
             2) Luminous White & Cyan Official Partners Marquee
         ================================================================== */}
-        <div className="w-full shrink-0 flex flex-col items-center gap-1.5 sm:gap-3 pt-1">
+        <div className="relative z-20 w-full shrink-0 flex flex-col items-center gap-1.5 sm:gap-3 pt-1">
           <div className="pointer-events-auto w-full flex justify-center">
             <KeystoneSpatialTextNavV2 items={spatialNavItems} />
           </div>
@@ -1369,12 +1378,14 @@ export default function HomePageV2() {
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   required
                   autoFocus
                   value={becDomainInput}
                   onChange={(e) => setBecDomainInput(e.target.value)}
                   placeholder="ejemplo: tuempresa.cl"
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-emerald-400"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-base sm:text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-emerald-400"
                 />
                 <button
                   type="submit"
@@ -1533,11 +1544,15 @@ export default function HomePageV2() {
                       <div className="flex items-center gap-1.5 sm:w-72">
                         <input
                           type="email"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          autoCorrect="off"
                           required
                           value={becEmailInput}
                           onChange={(e) => setBecEmailInput(e.target.value)}
                           placeholder="tu@empresa.cl"
-                          className="w-full min-w-0 px-3 py-2 rounded-lg bg-black/40 border border-white/25 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-emerald-400"
+                          className="w-full min-w-0 px-3 py-2 rounded-lg bg-black/40 border border-white/25 text-base sm:text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-emerald-400"
                         />
                         <button
                           type="submit"

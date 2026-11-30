@@ -199,7 +199,7 @@ export default function SeoServiceLandingV2({
   }, [cfg.activeChapter]);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: Event) => {
       if (
         themeMenuRef.current &&
         !themeMenuRef.current.contains(e.target as Node)
@@ -207,8 +207,8 @@ export default function SeoServiceLandingV2({
         setThemePickerOpen(false);
       }
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
   }, []);
 
   const selectCyberTheme = (nextTheme: CyberThemeId) => {
@@ -483,10 +483,11 @@ export default function SeoServiceLandingV2({
               {themePickerOpen && (
                 <div
                   style={{
-                    backgroundColor: "rgba(4, 10, 24, 0.96)",
-                    backdropFilter: "blur(22px)",
+                    backgroundColor: "rgba(4, 10, 24, 0.98)",
+                    backdropFilter: "blur(26px)",
+                    WebkitBackdropFilter: "blur(26px)",
                   }}
-                  className="absolute right-0 top-full mt-2.5 w-64 rounded-xl border border-sky-400/25 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] z-40 text-left text-white"
+                  className="absolute right-0 top-full mt-2 w-60 sm:w-64 rounded-xl border border-sky-400/35 p-2 shadow-[0_24px_60px_rgba(0,0,0,0.95)] z-50 text-left text-white"
                 >
                   <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-sky-300/70">
                     Espectro Túnel Digital 4K
@@ -683,10 +684,12 @@ export default function SeoServiceLandingV2({
               >
                 <input
                   type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   value={becDomainInput}
                   onChange={(e) => setBecDomainInput(e.target.value)}
                   placeholder="Ej: suempresa.cl"
-                  className="w-full sm:w-64 px-4 py-3 rounded-xl bg-[#020612]/90 border border-sky-400/30 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
+                  className="w-full sm:w-64 px-4 py-3 rounded-xl bg-[#020612]/90 border border-sky-400/30 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400"
                 />
                 <button
                   type="submit"
@@ -781,11 +784,15 @@ export default function SeoServiceLandingV2({
                   >
                     <input
                       type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       required
                       value={becEmailInput}
                       onChange={(e) => setBecEmailInput(e.target.value)}
                       placeholder="Recibir dossier PDF completo en mi correo corporativo..."
-                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-base sm:text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400"
                     />
                     <button
                       type="submit"
@@ -1018,12 +1025,16 @@ export default function SeoServiceLandingV2({
                       >
                         <input
                           type="email"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          autoCorrect="off"
                           required
                           autoFocus
                           value={emailInput}
                           onChange={(e) => setEmailInput(e.target.value)}
                           placeholder="tu.nombre@empresa.cl"
-                          className="w-full px-3 py-2 rounded-lg bg-[#020612] border border-sky-400/40 text-xs text-white placeholder:text-slate-400 focus:outline-none"
+                          className="w-full px-3 py-2 rounded-lg bg-[#020612] border border-sky-400/40 text-base sm:text-xs text-white placeholder:text-slate-400 focus:outline-none"
                         />
                         {cardError && (
                           <div className="text-[11px] text-rose-300">

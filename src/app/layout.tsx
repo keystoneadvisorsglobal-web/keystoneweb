@@ -1,7 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import KeystoneTelemetryAndConsent from "@/components/v2/KeystoneTelemetryAndConsent";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: "#020510",
+};
 
 const jakarta = localFont({
   src: "./fonts/PlusJakartaSans-Latin.woff2",
