@@ -119,6 +119,15 @@ interface MicroLeadRow {
   last_dispatch_status?: string | null;
   latest_bec_score: number | null;
   latest_dmarc: string | null;
+  suggested_corp_domain?: string;
+  suggested_contact_name?: string;
+  suggested_company?: string;
+  suggested_phone?: string;
+}
+
+interface KnownDomainOption {
+  domain: string;
+  company: string;
 }
 
 interface BecScanRow {
@@ -435,8 +444,8 @@ export default function AdminConsoleClient() {
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string>("");
-  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.4");
-  const [consoleSol, setConsoleSol] = useState<string>("SOL-0423");
+  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.5");
+  const [consoleSol, setConsoleSol] = useState<string>("SOL-0426");
   const [googleSsoEnabled, setGoogleSsoEnabled] = useState<boolean>(true);
 
   // Login & 2FA Gate
@@ -476,6 +485,7 @@ export default function AdminConsoleClient() {
   });
   const [leads, setLeads] = useState<MicroLeadRow[]>([]);
   const [becScans, setBecScans] = useState<BecScanRow[]>([]);
+  const [knownDomains, setKnownDomains] = useState<KnownDomainOption[]>([]);
   const [watchedDomains, setWatchedDomains] = useState<WatchedDomainRow[]>([]);
   const [treasuryOrders, setTreasuryOrders] = useState<TreasuryOrderRow[]>([]);
   const [dmarcReports, setDmarcReports] = useState<DmarcRuaReportRow[]>([]);
@@ -574,12 +584,29 @@ export default function AdminConsoleClient() {
   const [mqHref, setMqHref] = useState<string>("");
   const [sopModalOpen, setSopModalOpen] = useState<boolean>(false);
 
-  // Lead Drawer + KeyHub Bridge
+  // Lead Drawer + KeyHub Bridge + Manual BEC Dossier Sender (SOL-0426)
   const [selectedLead, setSelectedLead] = useState<MicroLeadRow | null>(null);
   const [drawerSaving, setDrawerSaving] = useState<boolean>(false);
   const [selectedKhProject, setSelectedKhProject] =
     useState<string>("prj_ksweb_01");
   const [syncingKeyHub, setSyncingKeyHub] = useState<boolean>(false);
+
+  const [becSendDomain, setBecSendDomain] = useState<string>("");
+  const [becSendEmail, setBecSendEmail] = useState<string>("");
+  const [becSendPhone, setBecSendPhone] = useState<string>("");
+  const [becSendName, setBecSendName] = useState<string>("");
+  const [becSendCompany, setBecSendCompany] = useState<string>("");
+  const [becSendNote, setBecSendNote] = useState<string>("");
+  const [becSendBusy, setBecSendBusy] = useState<string | null>(null);
+  const [becQuickModal, setBecQuickModal] = useState<{
+    leadId?: number;
+    domain: string;
+    email: string;
+    phone: string;
+    name: string;
+    company: string;
+    note: string;
+  } | null>(null);
 
   const [newLeadModal, setNewLeadModal] = useState<boolean>(false);
   const [newLeadEmail, setNewLeadEmail] = useState<string>("");
@@ -759,6 +786,9 @@ export default function AdminConsoleClient() {
         setKpis(leadsRes.kpis);
         setLeads(leadsRes.leads || []);
         setBecScans(leadsRes.bec_scans || []);
+        if (Array.isArray(leadsRes.known_domains)) {
+          setKnownDomains(leadsRes.known_domains);
+        }
       }
 
       if (catRes?.success) {
@@ -938,6 +968,100 @@ export default function AdminConsoleClient() {
     setCurrentUser(null);
   };
 
+  useEffect(() => {
+    if (!selectedLead) return;
+    const rawDom = (selectedLead.domain || "").toLowerCase().trim();
+    const isGeneric =
+      !rawDom ||
+      [
+        "gmail.com",
+        "googlemail.com",
+        "hotmail.com",
+        "hotmail.cl",
+        "outlook.com",
+        "outlook.cl",
+        "live.com",
+        "yahoo.com",
+        "icloud.com",
+        "prospeccion-linkedin.b2b",
+      ].includes(rawDom);
+    setBecSendDomain(
+      selectedLead.suggested_corp_domain || (!isGeneric ? rawDom : "")
+    );
+    setBecSendEmail(
+      selectedLead.email?.startsWith("pendiente-correo-")
+        ? ""
+        : selectedLead.email || ""
+    );
+    setBecSendPhone(
+      selectedLead.phone || selectedLead.suggested_phone || ""
+    );
+    setBecSendName(
+      selectedLead.contact_name || selectedLead.suggested_contact_name || ""
+    );
+    setBecSendCompany(
+      selectedLead.company || selectedLead.suggested_company || ""
+    );
+    setBecSendNote("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLead?.id]);
+
+  const handleDispatchBecDossier = async (
+    channels: Array<"email" | "whatsapp" | "scan_only">,
+    overrideData?: {
+      leadId?: number;
+      domain: string;
+      email: string;
+      phone: string;
+      name: string;
+      company: string;
+      note: string;
+    }
+  ) => {
+    const targetDomain = (
+      overrideData ? overrideData.domain : becSendDomain
+    ).trim();
+    if (!targetDomain) {
+      notify(
+        "Indique o seleccione el dominio corporativo de la empresa (ej: inmotion.com.do o falp.org)."
+      );
+      return;
+    }
+    const modeKey = channels.join("+");
+    setBecSendBusy(modeKey);
+    try {
+      const data = await apiPost("/api/admin/leads.php", {
+        action: "send_bec_dossier",
+        lead_id: overrideData ? overrideData.leadId || 0 : selectedLead?.id || 0,
+        domain: targetDomain,
+        to_email: (overrideData ? overrideData.email : becSendEmail).trim(),
+        to_whatsapp: (overrideData ? overrideData.phone : becSendPhone).trim(),
+        recipient_name: (overrideData ? overrideData.name : becSendName).trim(),
+        company_name: (
+          overrideData ? overrideData.company : becSendCompany
+        ).trim(),
+        custom_note: (overrideData ? overrideData.note : becSendNote).trim(),
+        channels,
+      });
+      notify(data.message || "Dosier BEC procesado correctamente.");
+      if (channels.includes("scan_only") && data.pdf_url) {
+        window.open(data.pdf_url, "_blank", "noopener,noreferrer");
+      }
+      if (overrideData && !channels.includes("scan_only")) {
+        setBecQuickModal(null);
+      }
+      loadAllConsoleData(currentUser?.role);
+    } catch (err) {
+      notify(
+        err instanceof Error
+          ? err.message
+          : "No fue posible despachar el Dosier BEC"
+      );
+    } finally {
+      setBecSendBusy(null);
+    }
+  };
+
   const handleSaveLeadDrawer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLead) return;
@@ -947,6 +1071,7 @@ export default function AdminConsoleClient() {
         action: "update_lead",
         id: selectedLead.id,
         email: selectedLead.email,
+        domain: becSendDomain || selectedLead.domain || "",
         contact_name: selectedLead.contact_name || "",
         company: selectedLead.company || "",
         role_title: selectedLead.role_title || "",
@@ -1461,7 +1586,7 @@ export default function AdminConsoleClient() {
       >
         <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-white/60">
           <Loader2 className="w-4 h-4 animate-spin text-violet-300" />
-          <span>Inicializando Keystone Command Console v4.5</span>
+          <span>Inicializando Keystone Command Console v{consoleVersion}</span>
         </div>
       </div>
     );
@@ -2472,15 +2597,63 @@ export default function AdminConsoleClient() {
                                       </div>
                                     )}
                                   </td>
-                                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedLead({ ...row })}
-                                      className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white text-white hover:text-[#0A0E15] text-[11px] font-semibold transition-colors"
-                                    >
-                                      Gestionar
-                                    </button>
-                                  </td>
+                                    <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const rawDom = (
+                                            row.domain || ""
+                                          ).toLowerCase();
+                                          const isGen =
+                                            !rawDom ||
+                                            [
+                                              "gmail.com",
+                                              "googlemail.com",
+                                              "hotmail.com",
+                                              "outlook.com",
+                                              "yahoo.com",
+                                              "icloud.com",
+                                              "prospeccion-linkedin.b2b",
+                                            ].includes(rawDom);
+                                          setBecQuickModal({
+                                            leadId: row.id,
+                                            domain:
+                                              row.suggested_corp_domain ||
+                                              (!isGen ? rawDom : ""),
+                                            email: row.email.startsWith(
+                                              "pendiente-correo-"
+                                            )
+                                              ? ""
+                                              : row.email,
+                                            phone:
+                                              row.phone ||
+                                              row.suggested_phone ||
+                                              "",
+                                            name:
+                                              row.contact_name ||
+                                              row.suggested_contact_name ||
+                                              "",
+                                            company:
+                                              row.company ||
+                                              row.suggested_company ||
+                                              "",
+                                            note: "",
+                                          });
+                                        }}
+                                        title="Enviar Dosier Ejecutivo BEC en PDF (Email SMTP o WhatsApp)"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-400/15 hover:bg-emerald-300 text-emerald-200 hover:text-[#0A0E15] border border-emerald-400/30 text-[11px] font-semibold transition-colors"
+                                      >
+                                        <Send className="w-3 h-3" />
+                                        <span>Informe BEC</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedLead({ ...row })}
+                                        className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white text-white hover:text-[#0A0E15] text-[11px] font-semibold transition-colors"
+                                      >
+                                        Gestionar
+                                      </button>
+                                    </td>
                                 </tr>
                               );
                             })
@@ -2561,6 +2734,54 @@ export default function AdminConsoleClient() {
                                   <FileDown className="w-3 h-3" />
                                   <span>PDF</span>
                                 </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const matchedLead = leads.find(
+                                      (l) =>
+                                        (s.email &&
+                                          l.email.toLowerCase() ===
+                                            s.email.toLowerCase()) ||
+                                        (l.domain || "").toLowerCase() ===
+                                          s.domain.toLowerCase() ||
+                                        (
+                                          l.suggested_corp_domain || ""
+                                        ).toLowerCase() ===
+                                          s.domain.toLowerCase()
+                                    );
+                                    setBecQuickModal({
+                                      leadId: matchedLead?.id,
+                                      domain: s.domain,
+                                      email:
+                                        (s.email &&
+                                        !s.email.startsWith("pendiente-correo-")
+                                          ? s.email
+                                          : matchedLead?.email &&
+                                            !matchedLead.email.startsWith(
+                                              "pendiente-correo-"
+                                            )
+                                          ? matchedLead.email
+                                          : "") || "",
+                                      phone:
+                                        matchedLead?.phone ||
+                                        matchedLead?.suggested_phone ||
+                                        "",
+                                      name:
+                                        matchedLead?.contact_name ||
+                                        matchedLead?.suggested_contact_name ||
+                                        "",
+                                      company:
+                                        matchedLead?.company ||
+                                        matchedLead?.suggested_company ||
+                                        "",
+                                      note: "",
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-400/15 hover:bg-sky-300 text-sky-200 hover:text-[#0A0E15] border border-sky-400/30 text-[11px] font-semibold transition-colors"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  <span>Enviar Dosier</span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -6277,7 +6498,7 @@ export default function AdminConsoleClient() {
                     </div>
                     <div>
                       <label className="block text-[11px] text-white/55 mb-1">
-                        País / Teléfono
+                        País
                       </label>
                       <input
                         type="text"
@@ -6292,6 +6513,25 @@ export default function AdminConsoleClient() {
                         className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-white/55 mb-1">
+                      WhatsApp / Teléfono Móvil (+cód. país)
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedLead.phone || ""}
+                      onChange={(e) => {
+                        setSelectedLead({
+                          ...selectedLead,
+                          phone: e.target.value,
+                        });
+                        setBecSendPhone(e.target.value);
+                      }}
+                      placeholder="Ej: +56993186523 o +525554953172"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs font-mono text-white"
+                    />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
@@ -6436,6 +6676,155 @@ export default function AdminConsoleClient() {
                   </a>
                 </div>
               </form>
+
+              {/* ENVÍO MANUAL 1-CLIC DE DOSIER EJECUTIVO BEC / DNS EN PDF (SOL-0426) */}
+              <div className="rounded-xl bg-emerald-500/[0.08] border border-emerald-400/35 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-emerald-300">
+                    <Radar className="w-4 h-4" />
+                    <span>Informe BEC / DNS en 1 Clic (PDF)</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={becSendBusy !== null}
+                    onClick={() => handleDispatchBecDossier(["scan_only"])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white text-[10.5px] font-bold text-white hover:text-[#0A0E15] transition-colors"
+                  >
+                    <FileDown className="w-3 h-3" />
+                    <span>
+                      {becSendBusy === "scan_only" ? "Generando..." : "Ver PDF"}
+                    </span>
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-white/65 leading-relaxed">
+                  Audita en vivo el dominio corporativo del contacto y despacha
+                  el dosier oficial{" "}
+                  <code className="text-emerald-200">
+                    Dosier_BEC_{becSendDomain || "dominio"}.pdf
+                  </code>{" "}
+                  por Email SMTP y/o WhatsApp.
+                </p>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10.5px] font-semibold text-emerald-200">
+                      Dominio Corporativo a Auditar (escribe o elige cliente)
+                    </label>
+                    {selectedLead.suggested_corp_domain &&
+                      selectedLead.domain !==
+                        selectedLead.suggested_corp_domain && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBecSendDomain(
+                              selectedLead.suggested_corp_domain || ""
+                            )
+                          }
+                          className="text-[10px] font-mono text-sky-300 hover:underline"
+                        >
+                          Sugerido: {selectedLead.suggested_corp_domain}
+                        </button>
+                      )}
+                  </div>
+                  <input
+                    type="text"
+                    list="ks-known-domains-list"
+                    value={becSendDomain}
+                    onChange={(e) => setBecSendDomain(e.target.value)}
+                    placeholder="Ej: inmotion.com.do, falp.org, kvz.cl..."
+                    className="w-full px-3 py-2 rounded-lg bg-[#080B11] border border-emerald-400/35 focus:border-emerald-300 text-xs font-mono text-white outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10.5px] text-white/55 mb-1">
+                      Correo Destino (SMTP)
+                    </label>
+                    <input
+                      type="email"
+                      value={becSendEmail}
+                      onChange={(e) => setBecSendEmail(e.target.value)}
+                      placeholder="correo@destino.com"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] text-white/55 mb-1">
+                      WhatsApp Destino (+cód)
+                    </label>
+                    <input
+                      type="text"
+                      value={becSendPhone}
+                      onChange={(e) => setBecSendPhone(e.target.value)}
+                      placeholder="+569... / +52..."
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs font-mono text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10.5px] text-white/55 mb-1">
+                    Nota Personal Opcional (se incluye en el correo / WhatsApp)
+                  </label>
+                  <input
+                    type="text"
+                    value={becSendNote}
+                    onChange={(e) => setBecSendNote(e.target.value)}
+                    placeholder="Ej: Hola Gustavo, te adjunto el diagnóstico de inmotion.com.do..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#080B11] border border-white/15 text-xs text-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={becSendBusy !== null}
+                    onClick={() => handleDispatchBecDossier(["email"])}
+                    className="py-2 px-2.5 rounded-lg bg-emerald-300 hover:bg-white text-[#0A0E15] text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                  >
+                    {becSendBusy === "email" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Mail className="w-3.5 h-3.5" />
+                    )}
+                    <span>Enviar PDF Email</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={becSendBusy !== null}
+                    onClick={() => handleDispatchBecDossier(["whatsapp"])}
+                    className="py-2 px-2.5 rounded-lg bg-sky-300 hover:bg-white text-[#0A0E15] text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                  >
+                    {becSendBusy === "whatsapp" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <MessageCircle className="w-3.5 h-3.5" />
+                    )}
+                    <span>PDF WhatsApp</span>
+                  </button>
+                </div>
+
+                {becSendEmail.trim() && becSendPhone.trim() && (
+                  <button
+                    type="button"
+                    disabled={becSendBusy !== null}
+                    onClick={() =>
+                      handleDispatchBecDossier(["email", "whatsapp"])
+                    }
+                    className="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                  >
+                    <Send className="w-3 h-3 text-emerald-300" />
+                    <span>
+                      {becSendBusy === "email+whatsapp"
+                        ? "Despachando en ambos canales..."
+                        : "Enviar simultáneamente por Email + WhatsApp"}
+                    </span>
+                  </button>
+                )}
+              </div>
 
               {/* PUENTE NATIVO 1-CLIC HACIA KEYHUB PRODUCCIÓN */}
               <div className="rounded-xl bg-violet-500/10 border border-violet-400/30 p-4 space-y-3">
@@ -7708,6 +8097,225 @@ export default function AdminConsoleClient() {
               </div>
               <pre className="p-3 rounded-xl bg-[#080B11] border border-white/10 font-mono text-[10.5px] text-emerald-200 overflow-x-auto">{`curl -H "X-DeepShield-Key: ${erpModalTenant.client_api_key}" \\
   "${typeof window !== "undefined" ? window.location.origin : "https://www.keystoneadvisors.cl"}/api/shield/erp_webhook.php?order_code=DST-XXXXXXXX"`}</pre>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CATÁLOGO AUTOCOMPLETADO DE DOMINIOS CORPORATIVOS CONOCIDOS (SOL-0426) */}
+      <datalist id="ks-known-domains-list">
+        {knownDomains.map((kd) => (
+          <option key={kd.domain} value={kd.domain}>
+            {kd.company ? `${kd.company} (${kd.domain})` : kd.domain}
+          </option>
+        ))}
+      </datalist>
+
+      {/* MODAL RÁPIDO 1-CLIC: ENVÍO DE DOSIER EJECUTIVO BEC / DNS EN PDF */}
+      {becQuickModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-[#0D121C] border border-emerald-400/35 p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-start justify-between border-b border-white/10 pb-3">
+              <div>
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                  <Radar className="w-3.5 h-3.5" />
+                  <span>Despacho Manual 1-Clic · Dosier Pericial BEC (PDF)</span>
+                </div>
+                <h3
+                  style={{ fontFamily: "var(--font-jakarta), sans-serif" }}
+                  className="text-base font-bold text-white mt-0.5"
+                >
+                  {becQuickModal.name ||
+                    becQuickModal.company ||
+                    becQuickModal.domain ||
+                    "Enviar Diagnóstico Ejecutivo DNS"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBecQuickModal(null)}
+                className="p-1 rounded-lg text-white/60 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-emerald-200 mb-1">
+                  Dominio Corporativo a Auditar (escribe o selecciona cliente conocido)
+                </label>
+                <input
+                  type="text"
+                  list="ks-known-domains-list"
+                  value={becQuickModal.domain}
+                  onChange={(e) =>
+                    setBecQuickModal({
+                      ...becQuickModal,
+                      domain: e.target.value,
+                    })
+                  }
+                  placeholder="Ej: inmotion.com.do, falp.org, kvz.cl, dercoparts.cl..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-emerald-400/35 focus:border-emerald-300 font-mono text-white outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-white/60 mb-1">
+                    Nombre Destinatario
+                  </label>
+                  <input
+                    type="text"
+                    value={becQuickModal.name}
+                    onChange={(e) =>
+                      setBecQuickModal({
+                        ...becQuickModal,
+                        name: e.target.value,
+                      })
+                    }
+                    placeholder="Ej: Gustavo Guiochin"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-white/60 mb-1">
+                    Organización
+                  </label>
+                  <input
+                    type="text"
+                    value={becQuickModal.company}
+                    onChange={(e) =>
+                      setBecQuickModal({
+                        ...becQuickModal,
+                        company: e.target.value,
+                      })
+                    }
+                    placeholder="Ej: INMOTION / FALP"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-white/60 mb-1">
+                    Correo Electrónico Destino (SMTP)
+                  </label>
+                  <input
+                    type="email"
+                    value={becQuickModal.email}
+                    onChange={(e) =>
+                      setBecQuickModal({
+                        ...becQuickModal,
+                        email: e.target.value,
+                      })
+                    }
+                    placeholder="ejecutivo@empresa.com"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-white/60 mb-1">
+                    WhatsApp Destino (+cód. país)
+                  </label>
+                  <input
+                    type="text"
+                    value={becQuickModal.phone}
+                    onChange={(e) =>
+                      setBecQuickModal({
+                        ...becQuickModal,
+                        phone: e.target.value,
+                      })
+                    }
+                    placeholder="Ej: +525554953172 o +56993186523"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 font-mono text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-white/60 mb-1">
+                  Nota Ejecutiva Opcional de Rodrigo
+                </label>
+                <textarea
+                  rows={2}
+                  value={becQuickModal.note}
+                  onChange={(e) =>
+                    setBecQuickModal({
+                      ...becQuickModal,
+                      note: e.target.value,
+                    })
+                  }
+                  placeholder="Mensaje personalizado opcional para acompañar el informe PDF..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#080B11] border border-white/15 text-white resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                disabled={becSendBusy !== null}
+                onClick={() =>
+                  handleDispatchBecDossier(["scan_only"], becQuickModal)
+                }
+                className="px-3 py-2 rounded-xl bg-white/[0.07] hover:bg-white text-white hover:text-[#0A0E15] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Previsualizar PDF</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={becSendBusy !== null}
+                  onClick={() =>
+                    handleDispatchBecDossier(["email"], becQuickModal)
+                  }
+                  className="px-3.5 py-2 rounded-xl bg-emerald-300 hover:bg-white text-[#0A0E15] font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  {becSendBusy === "email" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5" />
+                  )}
+                  <span>Enviar por Email</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={becSendBusy !== null}
+                  onClick={() =>
+                    handleDispatchBecDossier(["whatsapp"], becQuickModal)
+                  }
+                  className="px-3.5 py-2 rounded-xl bg-sky-300 hover:bg-white text-[#0A0E15] font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  {becSendBusy === "whatsapp" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <MessageCircle className="w-3.5 h-3.5" />
+                  )}
+                  <span>Enviar PDF WhatsApp</span>
+                </button>
+
+                {becQuickModal.email.trim() && becQuickModal.phone.trim() && (
+                  <button
+                    type="button"
+                    disabled={becSendBusy !== null}
+                    onClick={() =>
+                      handleDispatchBecDossier(
+                        ["email", "whatsapp"],
+                        becQuickModal
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl bg-violet-400 hover:bg-white text-[#0A0E15] font-bold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Ambos</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
