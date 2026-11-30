@@ -101,11 +101,14 @@ interface GscAuditPage {
   exists: boolean;
   title: string;
   title_len: number;
+  title_ok?: boolean;
   desc_len: number;
+  desc_ok?: boolean;
   canonical: string;
   canonical_ok: boolean;
   has_h1: boolean;
   has_jsonld: boolean;
+  issues?: string[];
 }
 
 interface GscQueryRow {
@@ -126,6 +129,7 @@ interface GscInspectionRow {
 
 interface GscOverviewPayload {
   connected: boolean;
+  oauth_authorized?: boolean;
   property?: string;
   account_email?: string;
   message?: string;
@@ -147,6 +151,8 @@ interface GscOverviewPayload {
   top_pages?: GscQueryRow[];
   local_audit?: {
     score: number;
+    passed_checks?: number;
+    total_checks?: number;
     has_sitemap: boolean;
     has_robots: boolean;
     has_llms_txt: boolean;
@@ -713,35 +719,41 @@ export default function TelemetryAnalyticsPanel({
       <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-[#0A1324] to-[#080C15] border border-sky-400/25 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold text-sky-300 mb-1.5">
-              <Globe className="w-3.5 h-3.5" />
-              <span>Google Search Console API v3 + Auditoría Técnica SEO v2</span>
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold text-sky-300">
+                <Globe className="w-3.5 h-3.5" />
+                <span>Google Search Console API v3 + Auditoría Técnica SEO v2</span>
+              </div>
+              {gsc?.connected ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-bold text-emerald-300">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>CONECTADO EN VIVO · {gsc.account_email || "OAuth Activo"}</span>
+                </span>
+              ) : gsc?.oauth_authorized ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-200">
+                  <span>OAUTH AUTORIZADO · {gsc.account_email}</span>
+                </span>
+              ) : null}
             </div>
             <h2 className="text-base sm:text-lg font-bold text-white">
               Estado de Indexación, Sitemap Canónico & Estadísticas Orgánicas
             </h2>
             <p className="text-xs text-white/55 mt-0.5">
               {gsc?.connected
-                ? `Conectado en vivo a propiedad ${gsc.property} (${gsc.account_email || "OAuth Activo"}).`
+                ? `Propiedad verificada activa: ${gsc.property} · Cuenta propietaria: ${gsc.account_email || "OAuth Activo"}.`
                 : gsc?.message ||
                   "Conecta en 1 clic tu cuenta propietaria de Google Search Console para leer consultas, enviar sitemap.xml e inspeccionar URLs en tiempo real."}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={gsc?.connect_url || "/api/admin/oauth_google_ads.php?action=connect&from=analytics"}
-              className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#020617] text-xs font-bold transition-colors"
-            >
-              {gsc?.connected ? "Reconectar OAuth Google" : "Conectar Search Console (OAuth)"}
-            </a>
-            {gsc?.connected && (
+            {gsc?.connected ? (
               <>
                 <button
                   type="button"
                   disabled={gscBusy}
                   onClick={handleSubmitSitemapApi}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#020617] text-xs font-extrabold transition-colors disabled:opacity-50"
                 >
                   Enviar Sitemap v2 a Google
                 </button>
@@ -749,11 +761,24 @@ export default function TelemetryAnalyticsPanel({
                   type="button"
                   disabled={gscBusy}
                   onClick={handleInspectCanonicalUrls}
-                  className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/15 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   Inspeccionar 6 URLs
                 </button>
+                <a
+                  href={gsc?.connect_url || "/api/admin/oauth_google_ads.php?action=connect&from=analytics"}
+                  className="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/15 text-white/70 hover:text-white text-[11px] font-medium transition-colors"
+                >
+                  Cambiar Cuenta
+                </a>
               </>
+            ) : (
+              <a
+                href={gsc?.connect_url || "/api/admin/oauth_google_ads.php?action=connect&from=analytics"}
+                className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#020617] text-xs font-bold transition-colors"
+              >
+                Conectar Search Console (OAuth)
+              </a>
             )}
           </div>
         </div>
@@ -869,7 +894,20 @@ export default function TelemetryAnalyticsPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-white/80">
                 Salud Técnica On-Page Verificada en Servidor:{" "}
-                <span className="text-emerald-300">{gsc.local_audit.score}/100</span>
+                <span
+                  className={
+                    gsc.local_audit.score >= 95
+                      ? "text-emerald-300"
+                      : "text-amber-300"
+                  }
+                >
+                  {gsc.local_audit.score}/100
+                </span>
+                {gsc.local_audit.total_checks ? (
+                  <span className="text-[11px] font-normal text-white/45 ml-1.5">
+                    ({gsc.local_audit.passed_checks}/{gsc.local_audit.total_checks} controles aprobados)
+                  </span>
+                ) : null}
               </span>
               <span className="text-[11px] text-white/50 font-mono">
                 sitemap.xml: {gsc.local_audit.has_sitemap ? "OK" : "FALTA"} · robots.txt:{" "}
@@ -882,36 +920,59 @@ export default function TelemetryAnalyticsPanel({
                 <thead>
                   <tr className="border-b border-white/10 text-white/45">
                     <th className="py-1.5 pr-3">URL Canónica</th>
-                    <th className="py-1.5 px-2">Title</th>
+                    <th className="py-1.5 px-2">Title (≤68c)</th>
+                    <th className="py-1.5 px-2">Meta Desc (≤165c)</th>
                     <th className="py-1.5 px-2">Canonical</th>
-                    <th className="py-1.5 px-2">H1</th>
-                    <th className="py-1.5 pl-2">JSON-LD</th>
+                    <th className="py-1.5 px-2">H1 / JSON-LD</th>
+                    <th className="py-1.5 pl-2">Diagnóstico</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
-                  {gsc.local_audit.pages.map((pg) => (
-                    <tr key={pg.path}>
-                      <td className="py-2 pr-3 font-mono text-sky-300">{pg.path}</td>
-                      <td className="py-2 px-2 text-white/80 truncate max-w-[260px]">
-                        {pg.title} <span className="text-white/40">({pg.title_len}c)</span>
-                      </td>
-                      <td className="py-2 px-2">
-                        <span className={pg.canonical_ok ? "text-emerald-300 font-semibold" : "text-rose-300"}>
-                          {pg.canonical_ok ? "Exacta" : "Revisar"}
-                        </span>
-                      </td>
-                      <td className="py-2 px-2">
-                        <span className={pg.has_h1 ? "text-emerald-300" : "text-rose-300"}>
-                          {pg.has_h1 ? "Sí" : "No"}
-                        </span>
-                      </td>
-                      <td className="py-2 pl-2">
-                        <span className={pg.has_jsonld ? "text-emerald-300" : "text-rose-300"}>
-                          {pg.has_jsonld ? "Activo" : "No"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {gsc.local_audit.pages.map((pg) => {
+                    const tOk = pg.title_ok ?? (pg.title_len > 0 && pg.title_len <= 68);
+                    const dOk = pg.desc_ok ?? (pg.desc_len > 0 && pg.desc_len <= 165);
+                    const rowIssues = pg.issues || [];
+                    return (
+                      <tr key={pg.path}>
+                        <td className="py-2 pr-3 font-mono text-sky-300 whitespace-nowrap">
+                          {pg.path}
+                        </td>
+                        <td className="py-2 px-2 text-white/80 truncate max-w-[230px]">
+                          {pg.title}{" "}
+                          <span className={tOk ? "text-emerald-300 font-mono" : "text-amber-300 font-mono font-bold"}>
+                            ({pg.title_len}c)
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 whitespace-nowrap font-mono">
+                          <span className={dOk ? "text-emerald-300" : "text-amber-300 font-bold"}>
+                            {pg.desc_len}c {dOk ? "OK" : "Larga"}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 whitespace-nowrap">
+                          <span className={pg.canonical_ok ? "text-emerald-300 font-semibold" : "text-rose-300"}>
+                            {pg.canonical_ok ? "Exacta" : "Revisar"}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 whitespace-nowrap">
+                          <span className={pg.has_h1 && pg.has_jsonld ? "text-emerald-300" : "text-rose-300"}>
+                            {pg.has_h1 ? "H1 OK" : "Sin H1"} · {pg.has_jsonld ? "Schema OK" : "Sin Schema"}
+                          </span>
+                        </td>
+                        <td className="py-2 pl-2">
+                          {rowIssues.length === 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10.5px] font-semibold">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>100% Óptima</span>
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-amber-300 font-medium">
+                              {rowIssues.join(" · ")}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
