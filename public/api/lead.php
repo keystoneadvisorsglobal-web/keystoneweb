@@ -106,7 +106,30 @@ $contactName = mb_substr(trim((string)($data['contact_name'] ?? ($data['name'] ?
 $company = mb_substr(trim((string)($data['company'] ?? '')), 0, 120);
 $roleTitle = mb_substr(trim((string)($data['role_title'] ?? '')), 0, 100);
 $phone = mb_substr(trim((string)($data['phone'] ?? '')), 0, 40);
+$countryProvided = isset($data['country']) && trim((string)$data['country']) !== '';
 $country = mb_substr(trim((string)($data['country'] ?? 'Chile')), 0, 60);
+
+// Heredar automáticamente ficha conocida si el contacto ya existe en micro_leads (SOL-0427)
+try {
+    $prevSt = $db->prepare("
+        SELECT contact_name, company, role_title, phone, country, domain
+        FROM micro_leads
+        WHERE LOWER(email) = LOWER(?)
+        ORDER BY CASE WHEN COALESCE(contact_name, '') != '' THEN 0 ELSE 1 END ASC, id DESC
+        LIMIT 1
+    ");
+    $prevSt->execute([$email]);
+    $prevLead = $prevSt->fetch();
+    if ($prevLead) {
+        if ($contactName === '' && !empty($prevLead['contact_name'])) $contactName = (string)$prevLead['contact_name'];
+        if ($company === '' && !empty($prevLead['company'])) $company = (string)$prevLead['company'];
+        if ($roleTitle === '' && !empty($prevLead['role_title'])) $roleTitle = (string)$prevLead['role_title'];
+        if ($phone === '' && !empty($prevLead['phone'])) $phone = (string)$prevLead['phone'];
+        if (!$countryProvided && !empty($prevLead['country'])) $country = (string)$prevLead['country'];
+    }
+} catch (Throwable $e) {
+    // continuar sin bloquear
+}
 $gclid = mb_substr(trim((string)($data['gclid'] ?? '')), 0, 140);
 $liFatId = mb_substr(trim((string)($data['li_fat_id'] ?? '')), 0, 140);
 $utmSource = mb_substr(trim((string)($data['utm_source'] ?? '')), 0, 80);

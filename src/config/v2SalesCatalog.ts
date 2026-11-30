@@ -351,10 +351,10 @@ export interface V2PillarHeaderSpec {
 
 export const V2_PILLAR_HEADERS: Record<number, V2PillarHeaderSpec> = {
   1: {
-    kicker: "ECOSISTEMA DIGITAL CORE · SALESFORCE, CLOUD & IA",
+    kicker: "ARQUITECTOS SENIOR · SALESFORCE FSC, CLOUD & IA GOBERNADA",
     headline: "Convierte tu Tecnología en Crecimiento Real en Semanas",
     subheadline:
-      "Implementaciones rápidas a precio claro, retorno medible y talento senior potenciado con Inteligencia Artificial.",
+      "Liderado por consultores senior con experiencia comprobada en banca y corporativos, acelerados con IA auditada.",
     ctaHint: "Explorar Soluciones y Valores Digital Core",
     titleGradient: "linear-gradient(135deg, #FFFFFF 0%, #E0F2FE 50%, #7DD3FC 100%)",
     kickerColor: "#7dd3fc",
@@ -362,22 +362,22 @@ export const V2_PILLAR_HEADERS: Record<number, V2PillarHeaderSpec> = {
     kickerBg: "rgba(14, 165, 233, 0.16)",
   },
   2: {
-    kicker: "CIBERDEFENSA EJECUTIVA DEEPSHIELD · ZERO-TRUST",
-    headline: "Protege la Reputación y la Caja de tu Empresa Frente al Fraude IA",
+    kicker: "CIBERDEFENSA SENIOR DEEPSHIELD · ARQUITECTOS EN BANCA & LEY 21.663",
+    headline: "Protege la Reputación y la Caja de tu Empresa Frente al Fraude",
     subheadline:
-      "Anticípate a la suplantación de correos, clonación de voz y desvíos de pagos con defensa activa certificada.",
-    ctaHint: "Probar Diagnóstico Gratis & Ver Planes DeepShield",
+      "Auditoría humana confidencial bajo NDA contra suplantación de correos (BEC), clonación de voz y desvío de pagos.",
+    ctaHint: "Probar Diagnóstico Pasivo Gratis & Ver Planes",
     titleGradient: "linear-gradient(135deg, #FFFFFF 0%, #D1FAE5 50%, #6EE7B7 100%)",
     kickerColor: "#6ee7b7",
     kickerBorder: "rgba(52, 211, 153, 0.45)",
     kickerBg: "rgba(16, 185, 129, 0.16)",
   },
   3: {
-    kicker: "PLATAFORMA KEYHUB SAAS · GOBIERNO & AGENTES DE INGENIERÍA",
-    headline: "Domina cada Proyecto, Hora Invertida y Línea de Código con IA",
+    kicker: "INGENIERÍA AUDITADA KEYHUB · GOBIERNO HUMANO + AGENTES IA",
+    headline: "Domina cada Proyecto, Hora Invertida y Línea de Código",
     subheadline:
-      "Transparencia matemática para tu operación tecnológica y 14 agentes IA que reducen hasta un 97% el costo en tokens.",
-    ctaHint: "Descubrir Licencias desde USD $8 & Agentes IA",
+      "Control contractual, horas verificables y trazabilidad GitFlow para equipos de tecnología exigentes.",
+    ctaHint: "Descubrir Licencias desde USD $8 & Gobierno IA",
     titleGradient: "linear-gradient(135deg, #FFFFFF 0%, #EDE9FE 50%, #C4B5FD 100%)",
     kickerColor: "#d8b4fe",
     kickerBorder: "rgba(167, 139, 250, 0.45)",
