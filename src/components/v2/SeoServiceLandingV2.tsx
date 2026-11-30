@@ -17,9 +17,15 @@ import {
   Radar,
   X,
   Globe2,
+  Lock,
 } from "lucide-react";
 import KeystoneLivingBrandV2 from "@/components/v2/KeystoneLivingBrandV2";
 import KeystonePartnersMarqueeV2 from "@/components/v2/KeystonePartnersMarqueeV2";
+import {
+  KeystoneExecutiveTrustContent,
+  FOUNDER_LINKEDIN_URL,
+  OFFICIAL_SALESFORCE_APPEXCHANGE_URL,
+} from "@/components/v2/KeystoneExecutiveTrustModal";
 import {
   emitKeystoneEvent,
   getStoredMarketingAttribution,
@@ -674,7 +680,10 @@ export default function SeoServiceLandingV2({
                   Escáner de Exposición a Suplantación Ejecutiva (Fraude BEC & DMARC)
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300/85 mt-1 max-w-2xl">
-                  Compruebe en tiempo real si un atacante externo puede enviar correos hoy usando exactamente el dominio de su Gerencia General o Finanzas.
+                  Compruebe en tiempo real si un atacante externo puede enviar correos hoy usando exactamente el dominio de su Gerencia General o Finanzas.{" "}
+                  <strong className="text-emerald-300">
+                    No pide correo ni claves (solo consulta DNS público).
+                  </strong>
                 </p>
               </div>
 
@@ -1060,6 +1069,43 @@ export default function SeoServiceLandingV2({
                             ✕
                           </button>
                         </div>
+                        <div className="pt-0.5 space-y-1 text-[10.5px] leading-snug text-slate-300/90">
+                          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-emerald-300 font-medium">
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>Bajo NDA · Rodrigo Andrés Díaz Guzmán</span>
+                            <a
+                              href={FOUNDER_LINKEDIN_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sky-300 hover:text-white underline"
+                            >
+                              (LinkedIn ↗)
+                            </a>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <a
+                              href={`https://wa.me/${
+                                siteConfig.whatsappNumber || "56930640431"
+                              }?text=${encodeURIComponent(
+                                `Hola Rodrigo, vi "${spec.title}" en keystoneadvisors.cl y prefiero conversar directo contigo antes de ingresar datos.`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-sky-300 hover:text-white underline underline-offset-2 font-semibold"
+                            >
+                              <span>Hablar sin dejar correo →</span>
+                            </a>
+                            <span className="text-white/25">·</span>
+                            <a
+                              href={OFFICIAL_SALESFORCE_APPEXCHANGE_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-amber-200/90 hover:text-white underline underline-offset-2"
+                            >
+                              AppExchange ↗
+                            </a>
+                          </div>
+                        </div>
                       </form>
                     ) : (
                       <button
@@ -1094,6 +1140,24 @@ export default function SeoServiceLandingV2({
               );
             })}
           </div>
+        </section>
+
+        {/* CAPA DE CONFIANZA HUMANA, NDA & CASOS REALES AUDITABLES (SOL-0427) */}
+        <section
+          style={{
+            background:
+              "linear-gradient(165deg, rgba(7, 16, 36, 0.94) 0%, rgba(3, 8, 21, 0.97) 100%)",
+            backdropFilter: "blur(28px)",
+          }}
+          className="border border-emerald-400/25 rounded-2xl p-5 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.78)]"
+        >
+          <KeystoneExecutiveTrustContent
+            whatsappHref={`https://wa.me/${
+              siteConfig.whatsappNumber || "56930640431"
+            }?text=${encodeURIComponent(
+              `Hola Rodrigo, revisé ${cfg.canonicalPath} en keystoneadvisors.cl y me gustaría conversar directamente contigo.`
+            )}`}
+          />
         </section>
 
         {/* ARCHITECTURAL COMPARISON MATRIX */}

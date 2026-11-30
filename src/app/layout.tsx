@@ -98,7 +98,16 @@ const GLOBAL_ORG_JSON_LD = {
         "AI-Governed Software Engineering",
         "Nearshore Software Squads",
       ],
-      sameAs: ["https://www.linkedin.com/company/105863140"],
+      sameAs: [
+        "https://www.linkedin.com/company/keystone-advisors-global/",
+        "https://appexchange.salesforce.com/appxListingDetail?listingId=1b561817-ca52-47f5-8a5f-777b8464038b&tab=e",
+      ],
+      founder: {
+        "@type": "Person",
+        name: "Rodrigo Andrés Díaz Guzmán",
+        jobTitle: "Socio Director",
+        sameAs: ["https://www.linkedin.com/in/rodrigoandresdiazguzman/"],
+      },
     },
     {
       "@type": "WebSite",

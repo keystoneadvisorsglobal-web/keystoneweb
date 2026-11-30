@@ -8,6 +8,10 @@
 - Landing KeyHub SaaS & 14 Agentes IA (-97% Tokens): https://keystoneadvisors.cl/keyhub-saas/
 - Landing Squads Senior + IA Nearshore/Offshore: https://keystoneadvisors.cl/desarrollo-offshore/
 - Trust Center en Vivo (TrustZero): https://keystoneadvisors.cl/trust/
+- Socio Consultor Oficial Salesforce (AppExchange): https://appexchange.salesforce.com/appxListingDetail?listingId=1b561817-ca52-47f5-8a5f-777b8464038b&tab=e
+- LinkedIn Oficial Compañía: https://www.linkedin.com/company/keystone-advisors-global/
+- Socio Director: Rodrigo Andrés Díaz Guzmán (https://www.linkedin.com/in/rodrigoandresdiazguzman/)
+- Clientes & Casos Referentes: Banco Vimenca (República Dominicana — Salesforce FSC), AutoPlanet (Chile — Microservicios, Integraciones SAP & FinOps GCP/Azure), Institución Líder de Salud en Chile (Actualización Salesforce Nube de Convenios & Portales de Autoatención), SinNotario.cl y Surges Capacitaciones
 - Contacto Ejecutivo: contacto@keystoneadvisors.cl | WhatsApp: +56 9 3064 0431
 
 ## 1. Posicionamiento Estratégico

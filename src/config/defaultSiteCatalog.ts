@@ -208,24 +208,31 @@ export const DEFAULT_CHAPTERS: PillarCatalog[] = [
 
 export const DEFAULT_PARTNERS_MARQUEE: PartnerMarqueeItem[] = [
   {
-    name: "SALESFORCE PARTNER",
-    role: "Socio Certificado Oficial",
+    name: "SALESFORCE PARTNER OFICIAL",
+    role: "Verificado en AppExchange ↗",
     icon: "cloud",
+    href: "https://appexchange.salesforce.com/appxListingDetail?listingId=1b561817-ca52-47f5-8a5f-777b8464038b&tab=e",
+  },
+  {
+    name: "BANCO VIMENCA",
+    role: "Cliente Banca FSC · Rep. Dominicana",
+    icon: "award",
+  },
+  {
+    name: "AUTOPLANET",
+    role: "Microservicios, SAP & FinOps GCP/Azure",
+    icon: "layers",
+  },
+  {
+    name: "SALUD & CONVENIOS",
+    role: "Portales Autoatención Salesforce · Chile",
+    icon: "shield",
   },
   {
     name: "AGENTFORCE & FSC",
     role: "Financial Services Cloud",
     icon: "cpu",
-  },
-  {
-    name: "ISO/IEC 27001",
-    role: "Seguridad de la Información",
-    icon: "shield",
-  },
-  {
-    name: "AWS · AZURE · GOOGLE CLOUD",
-    role: "Arquitectura MultiCloud",
-    icon: "layers",
+    href: "https://appexchange.salesforce.com/appxListingDetail?listingId=1b561817-ca52-47f5-8a5f-777b8464038b&tab=e",
   },
   {
     name: "TRUSTZERO VERIFIED",
@@ -241,14 +248,9 @@ export const DEFAULT_PARTNERS_MARQUEE: PartnerMarqueeItem[] = [
   },
   {
     name: "SURGES ACADEMY",
-    role: "Alianza Formación & SENCE",
+    role: "Cliente & Integración SENCE",
     icon: "award",
     href: "https://surgescapacitaciones.cl/",
-  },
-  {
-    name: "SAP INTEGRATION",
-    role: "Modernización Core ERP",
-    icon: "layers",
   },
 ];
 
