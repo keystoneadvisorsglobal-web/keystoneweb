@@ -3,6 +3,7 @@
  * Keystone Command Console v4.5 — Pipeline B2B, Cartera Outbound (213), Atribución GCLID & Radar BEC (SOL-0334 / SOL-0411)
  */
 require_once __DIR__ . '/_core.php';
+require_once __DIR__ . '/_pdf_generator.php';
 
 AdminCore::sendHeaders();
 $currentUser = AdminCore::requireAuth(['superadmin', 'comercial']);
@@ -159,6 +160,136 @@ if ($method === 'GET') {
     }
     $avgBecScore = $totalScans > 0 ? (int)round($sumScore / $totalScans) : 100;
 
+    // 4. Catálogo de Dominios Corporativos Conocidos + Auto-Resolución de Correos Personales (SOL-0426)
+    $knownDomainMap = [
+        'inmotion.com.do' => 'INMOTION',
+        'falp.org' => 'FALP · Fundación Arturo López Pérez',
+        'kvz.cl' => 'KUVAZ SOLUTIONS',
+        'dercoparts.cl' => 'DERCO / DERCOPARTS',
+        'bv.com.do' => 'BANCO VIMENCA',
+        'bsc.com.do' => 'BANCO SANTA CRUZ',
+        'surgescapacitaciones.cl' => 'SURGES CAPACITACIONES',
+        'sinnotario.cl' => 'SIN NOTARIO',
+    ];
+
+    try {
+        $wRows = $db->query("SELECT domain, client_name FROM watched_domains ORDER BY id DESC")->fetchAll();
+        foreach ($wRows as $wr) {
+            $wd = strtolower(trim((string)($wr['domain'] ?? '')));
+            if ($wd !== '' && $wd !== 'keystoneadvisors.cl' && !AdminCore::isGenericEmailDomain($wd) && !isset($knownDomainMap[$wd])) {
+                $knownDomainMap[$wd] = trim((string)($wr['client_name'] ?? '')) ?: strtoupper($wd);
+            }
+        }
+    } catch (Throwable $e) {
+        // continuar
+    }
+
+    // Índices cruzados para resolver automáticamente correos personales (ej. marcelofuchs@gmail.com -> falp.org)
+    $corpProfileBySlug = [];
+    $corpDomainByCompany = [
+        'falp' => 'falp.org',
+        'inmotion' => 'inmotion.com.do',
+        'kuvaz' => 'kvz.cl',
+        'derco' => 'dercoparts.cl',
+        'vimenca' => 'bv.com.do',
+        'santacruz' => 'bsc.com.do',
+    ];
+
+    foreach ($leads as $lr) {
+        $ld = strtolower(trim((string)($lr['domain'] ?? '')));
+        $lc = trim((string)($lr['company'] ?? ''));
+        $ln = trim((string)($lr['contact_name'] ?? ''));
+        $le = strtolower(trim((string)($lr['email'] ?? '')));
+        $lp = trim((string)($lr['phone'] ?? ''));
+
+        if ($ld !== '' && !AdminCore::isGenericEmailDomain($ld)) {
+            if (!isset($knownDomainMap[$ld]) || $knownDomainMap[$ld] === strtoupper($ld)) {
+                $knownDomainMap[$ld] = $lc !== '' ? $lc : strtoupper($ld);
+            }
+            if ($lc !== '') {
+                $compSlug = preg_replace('/[^a-z0-9]/', '', strtolower($lc));
+                if ($compSlug !== '') {
+                    $corpDomainByCompany[$compSlug] = $ld;
+                }
+            }
+            if ($ln !== '') {
+                $nameSlug = preg_replace('/[^a-z0-9]/', '', strtolower(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $ln) ?: $ln));
+                if (strlen($nameSlug) >= 5) {
+                    $corpProfileBySlug[$nameSlug] = [
+                        'domain' => $ld,
+                        'contact_name' => $ln,
+                        'company' => $lc,
+                        'phone' => $lp,
+                    ];
+                }
+            }
+            if (strpos($le, '@') !== false && strpos($le, 'pendiente-correo-') !== 0) {
+                $localPart = explode('@', $le)[0];
+                $localSlug = preg_replace('/[^a-z0-9]/', '', $localPart);
+                if (strlen($localSlug) >= 5 && !isset($corpProfileBySlug[$localSlug])) {
+                    $corpProfileBySlug[$localSlug] = [
+                        'domain' => $ld,
+                        'contact_name' => $ln,
+                        'company' => $lc,
+                        'phone' => $lp,
+                    ];
+                }
+            }
+        }
+    }
+
+    foreach ($scans as $sr) {
+        $sd = strtolower(trim((string)($sr['domain'] ?? '')));
+        if ($sd !== '' && $sd !== 'keystoneadvisors.cl' && !AdminCore::isGenericEmailDomain($sd) && !isset($knownDomainMap[$sd])) {
+            $knownDomainMap[$sd] = strtoupper($sd);
+        }
+    }
+
+    foreach ($leads as &$lRef) {
+        $curDom = strtolower(trim((string)($lRef['domain'] ?? '')));
+        if (!AdminCore::isGenericEmailDomain($curDom)) {
+            $lRef['suggested_corp_domain'] = $curDom;
+            continue;
+        }
+        $suggested = '';
+        $lEmail = strtolower(trim((string)($lRef['email'] ?? '')));
+        $lLocal = strpos($lEmail, '@') !== false ? preg_replace('/[^a-z0-9]/', '', explode('@', $lEmail)[0]) : '';
+        $lName = trim((string)($lRef['contact_name'] ?? ''));
+        $lNameSlug = $lName !== '' ? preg_replace('/[^a-z0-9]/', '', strtolower(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $lName) ?: $lName)) : '';
+        $lComp = trim((string)($lRef['company'] ?? ''));
+        $lCompSlug = $lComp !== '' ? preg_replace('/[^a-z0-9]/', '', strtolower($lComp)) : '';
+
+        if ($lNameSlug !== '' && isset($corpProfileBySlug[$lNameSlug])) {
+            $hit = $corpProfileBySlug[$lNameSlug];
+            $suggested = $hit['domain'];
+            if (empty($lRef['company']) && !empty($hit['company'])) $lRef['suggested_company'] = $hit['company'];
+            if (empty($lRef['phone']) && !empty($hit['phone'])) $lRef['suggested_phone'] = $hit['phone'];
+        } elseif ($lLocal !== '' && isset($corpProfileBySlug[$lLocal])) {
+            $hit = $corpProfileBySlug[$lLocal];
+            $suggested = $hit['domain'];
+            if (empty($lRef['contact_name']) && !empty($hit['contact_name'])) $lRef['suggested_contact_name'] = $hit['contact_name'];
+            if (empty($lRef['company']) && !empty($hit['company'])) $lRef['suggested_company'] = $hit['company'];
+            if (empty($lRef['phone']) && !empty($hit['phone'])) $lRef['suggested_phone'] = $hit['phone'];
+        } elseif ($lCompSlug !== '') {
+            foreach ($corpDomainByCompany as $cKey => $cDom) {
+                if (strpos($lCompSlug, $cKey) !== false || strpos($cKey, $lCompSlug) !== false) {
+                    $suggested = $cDom;
+                    break;
+                }
+            }
+        }
+        $lRef['suggested_corp_domain'] = $suggested;
+    }
+    unset($lRef);
+
+    $knownDomainsList = [];
+    foreach ($knownDomainMap as $dKey => $cLabel) {
+        $knownDomainsList[] = [
+            'domain' => $dKey,
+            'company' => $cLabel,
+        ];
+    }
+
     AdminCore::jsonOk([
         'kpis' => [
             'total_leads' => $totalLeads,
@@ -177,6 +308,7 @@ if ($method === 'GET') {
         ],
         'leads' => $leads,
         'bec_scans' => $scans,
+        'known_domains' => $knownDomainsList,
     ]);
 }
 
@@ -215,8 +347,15 @@ if ($method === 'POST') {
         }
 
         $domain = (string)($existingLead['domain'] ?? '');
-        if (!$isPlaceholderEmail && strpos($email, '@') !== false) {
-            $domain = strtolower(substr(strrchr($email, '@'), 1));
+        $explicitDomain = isset($body['domain']) ? strtolower(trim((string)$body['domain'])) : '';
+        if ($explicitDomain !== '' && !AdminCore::isGenericEmailDomain($explicitDomain)) {
+            $domain = preg_replace('/^https?:\/\/(www\.)?/i', '', $explicitDomain);
+            $domain = explode('/', $domain)[0];
+        } elseif (!$isPlaceholderEmail && strpos($email, '@') !== false) {
+            $emailDom = strtolower(substr(strrchr($email, '@'), 1));
+            if (!AdminCore::isGenericEmailDomain($emailDom) || $domain === '') {
+                $domain = $emailDom;
+            }
         }
 
         $contactName = isset($body['contact_name']) ? trim((string)$body['contact_name']) : (string)($existingLead['contact_name'] ?? '');
@@ -398,6 +537,198 @@ if ($method === 'POST') {
         AdminCore::jsonOk([
             'added' => $added,
             'message' => "Se incorporaron {$added} nuevos prospectos B2B sin duplicar correos existentes.",
+        ]);
+    }
+
+    // Envío Manual 1-Clic de Dosier Ejecutivo BEC / DNS en PDF (Email SMTP + WhatsApp PDF — SOL-0426)
+    if ($action === 'send_bec_dossier') {
+        $leadId = (int)($body['lead_id'] ?? 0);
+        $rawDomain = strtolower(trim((string)($body['domain'] ?? '')));
+        $rawDomain = preg_replace('/^https?:\/\/(www\.)?/i', '', $rawDomain);
+        $rawDomain = trim(explode('/', $rawDomain)[0]);
+        if (strpos($rawDomain, '@') !== false) {
+            $rawDomain = strtolower(substr(strrchr($rawDomain, '@'), 1));
+        }
+
+        if ($rawDomain === '' || strpos($rawDomain, '.') === false) {
+            AdminCore::jsonError('Indique un dominio corporativo válido para generar el Dosier BEC (ej. inmotion.com.do o falp.org).', 422);
+        }
+        if (AdminCore::isGenericEmailDomain($rawDomain)) {
+            AdminCore::jsonError("El dominio '{$rawDomain}' es un proveedor de correo personal gratuito. Ingrese o seleccione el dominio corporativo de la empresa (ej. falp.org, inmotion.com.do).", 422);
+        }
+
+        $channels = $body['channels'] ?? ['email'];
+        if (!is_array($channels) || empty($channels)) {
+            $channels = ['email'];
+        }
+        $wantEmail = in_array('email', $channels, true);
+        $wantWhatsApp = in_array('whatsapp', $channels, true);
+        $scanOnly = in_array('scan_only', $channels, true);
+
+        $leadRow = null;
+        if ($leadId > 0) {
+            $lSt = $db->prepare("SELECT * FROM micro_leads WHERE id = ? LIMIT 1");
+            $lSt->execute([$leadId]);
+            $leadRow = $lSt->fetch() ?: null;
+        }
+
+        $toEmail = strtolower(trim((string)($body['to_email'] ?? ($leadRow['email'] ?? ''))));
+        $toWhatsApp = trim((string)($body['to_whatsapp'] ?? ($leadRow['phone'] ?? '')));
+        $recipientName = trim((string)($body['recipient_name'] ?? ($leadRow['contact_name'] ?? '')));
+        $companyName = trim((string)($body['company_name'] ?? ($leadRow['company'] ?? '')));
+        $customNote = trim((string)($body['custom_note'] ?? ''));
+
+        if ($wantEmail) {
+            $isPlaceholder = (strpos($toEmail, 'pendiente-correo-') === 0 || strpos($toEmail, '@prospeccion-linkedin.b2b') !== false);
+            if ($toEmail === '' || $isPlaceholder || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+                AdminCore::jsonError('Indique un correo electrónico válido para enviar el Dosier PDF por Email.', 422);
+            }
+        }
+        if ($wantWhatsApp && strlen(preg_replace('/[^0-9]/', '', $toWhatsApp)) < 8) {
+            AdminCore::jsonError('Indique un número de teléfono móvil válido con código de país (ej. +569... o +52...) para enviar el PDF por WhatsApp.', 422);
+        }
+
+        try {
+            $scan = AdminCore::runPassiveDomainCheck($rawDomain);
+        } catch (InvalidArgumentException $e) {
+            AdminCore::jsonError('Dominio inválido para auditoría DNS: ' . $rawDomain, 422);
+        }
+
+        $scanRef = 'BEC-' . strtoupper(substr(md5(uniqid((string)mt_rand(), true)), 0, 7));
+        $db->prepare("
+            INSERT INTO bec_scans (scan_ref, domain, email, score, risk_level, dmarc_label, spf_status, mx_status, tls_status, ip_address)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ")->execute([
+            $scanRef,
+            $scan['domain'],
+            $toEmail,
+            $scan['score'],
+            $scan['risk_level'],
+            $scan['dmarc'],
+            $scan['spf'],
+            $scan['mx'],
+            $scan['https_hsts'],
+            AdminCore::anonymizeIp(),
+        ]);
+        $newScanId = (int)$db->lastInsertId();
+
+        $scanForPdf = array_merge($scan, ['scan_ref' => $scanRef]);
+        $pdfBytes = KeystoneExecutivePdf::buildBecDossierBytes($scanForPdf);
+        $pdfFilename = 'Dosier_BEC_' . preg_replace('/[^a-zA-Z0-9.-]/', '_', (string)$scan['domain']) . '.pdf';
+        $summaryLabel = "Score {$scan['score']}/100 · DMARC: {$scan['dmarc']}";
+
+        if ($scanOnly) {
+            if ($leadRow) {
+                $updDom = AdminCore::isGenericEmailDomain((string)($leadRow['domain'] ?? '')) ? $scan['domain'] : (string)$leadRow['domain'];
+                $db->prepare("UPDATE micro_leads SET domain = ?, scan_summary = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+                   ->execute([$updDom, $summaryLabel, (int)$leadRow['id']]);
+            }
+            AdminCore::logAudit($currentUser['username'], 'BEC_DOSSIER_GEN', $scan['domain'], "Scan#{$newScanId} ({$summaryLabel})");
+            AdminCore::jsonOk([
+                'scan_id' => $newScanId,
+                'scan_ref' => $scanRef,
+                'scan' => $scan,
+                'pdf_url' => "/api/admin/reports.php?type=bec_pdf&id={$newScanId}",
+                'message' => "Dosier PDF generado para {$scan['domain']} ({$summaryLabel}).",
+            ]);
+        }
+
+        $cfg = AdminCore::getNotificationSettings();
+        $results = [];
+        $errors = [];
+
+        if ($wantEmail) {
+            $trackTok = 'bec_' . bin2hex(random_bytes(11));
+            $host = AdminCore::safeHost();
+            $pixelUrl = "https://{$host}/api/track.php?o={$trackTok}";
+            $ctaUrl = "https://{$host}/api/track.php?c={$trackTok}&p=trust&domain=" . rawurlencode((string)$scan['domain']);
+
+            $subject = "Dosier Ejecutivo Anti-BEC & Autenticación DNS — {$scan['domain']} ({$scan['score']}/100) | Keystone Advisors";
+            $htmlBody = AdminCore::buildExecutiveBecEmailHtml($scanForPdf, $recipientName, $companyName, $customNote, $ctaUrl, $pixelUrl);
+
+            $mailRes = AdminCore::sendSmtpEmail($toEmail, $subject, $htmlBody, $cfg, $pdfBytes, $pdfFilename);
+            if (!empty($mailRes['success'])) {
+                $results[] = "Email SMTP entregado a {$toEmail} (con {$pdfFilename})";
+                $resolvedLeadId = $leadId;
+                if ($resolvedLeadId <= 0) {
+                    $fSt = $db->prepare("SELECT id FROM micro_leads WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1");
+                    $fSt->execute([$toEmail]);
+                    $resolvedLeadId = (int)($fSt->fetchColumn() ?: 0);
+                }
+                $db->prepare("
+                    INSERT INTO outbound_dispatches (campaign_id, lead_id, recipient_email, recipient_name, subject, track_token, status)
+                    VALUES (0, ?, ?, ?, ?, ?, 'SENT')
+                ")->execute([$resolvedLeadId, $toEmail, $recipientName ?: 'Ejecutivo', $subject, $trackTok]);
+            } else {
+                $errors[] = 'Email: ' . ($mailRes['error'] ?? 'Error SMTP');
+            }
+        }
+
+        if ($wantWhatsApp) {
+            $firstName = $recipientName !== '' ? explode(' ', $recipientName)[0] : '';
+            $waGreet = $firstName !== '' ? "Hola {$firstName}, te" : "Hola, te";
+            $noteBlock = $customNote !== '' ? ("\n\n💬 " . $customNote) : '';
+            $waCaption = "🛡️ *Keystone Advisors · Dosier Ejecutivo BEC & DNS*\n\n"
+                . "{$waGreet} adjunto en PDF el diagnóstico pasivo de seguridad de correo para *{$scan['domain']}*:\n\n"
+                . "• *Score de Blindaje:* {$scan['score']}/100 ({$scan['risk_level']})\n"
+                . "• *Política DMARC:* {$scan['dmarc']}\n"
+                . "• *Política SPF:* {$scan['spf']}"
+                . $noteBlock . "\n\n"
+                . "🔗 Verificación en vivo: https://keystoneadvisors.cl/trust/?domain=" . rawurlencode((string)$scan['domain']) . "\n"
+                . "— *Rodrigo Díaz · Keystone Advisors*";
+
+            $waRes = AdminCore::sendWhatsAppDocument($toWhatsApp, $pdfBytes, $pdfFilename, $waCaption, $cfg, 'keystone-general');
+            if (!empty($waRes['success'])) {
+                $results[] = "PDF enviado por WhatsApp a +{$waRes['resolved_number']}";
+            } else {
+                $errors[] = 'WhatsApp: ' . ($waRes['error'] ?? 'Error Gateway');
+            }
+        }
+
+        if (empty($results) && !empty($errors)) {
+            AdminCore::jsonError('No se pudo completar el despacho: ' . implode(' | ', $errors), 502);
+        }
+
+        // Actualizar ficha del lead con el dominio corporativo auditado, teléfono y estado DIAGNOSTICO_ENVIADO
+        if ($leadRow) {
+            $newDom = AdminCore::isGenericEmailDomain((string)($leadRow['domain'] ?? '')) ? $scan['domain'] : (string)$leadRow['domain'];
+            $newPhone = (!empty($leadRow['phone'])) ? (string)$leadRow['phone'] : $toWhatsApp;
+            $newName = (!empty($leadRow['contact_name'])) ? (string)$leadRow['contact_name'] : $recipientName;
+            $newComp = (!empty($leadRow['company'])) ? (string)$leadRow['company'] : $companyName;
+            $stampCl = AdminCore::toChileTime(gmdate('Y-m-d H:i:s'));
+            $appendNote = "[{$stampCl} CLT] Dosier BEC ({$scan['domain']} · {$scan['score']}/100) enviado vía " . implode(' + ', $channels);
+            $mergedNotes = trim(((string)($leadRow['notes'] ?? '')) . "\n" . $appendNote);
+
+            $db->prepare("
+                UPDATE micro_leads
+                SET domain = ?,
+                    phone = ?,
+                    contact_name = ?,
+                    company = ?,
+                    scan_summary = ?,
+                    notes = ?,
+                    status = CASE WHEN COALESCE(status, 'NUEVO') = 'NUEVO' THEN 'DIAGNOSTICO_ENVIADO' ELSE status END,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            ")->execute([$newDom, $newPhone, $newName, $newComp, $summaryLabel, $mergedNotes, (int)$leadRow['id']]);
+        }
+
+        AdminCore::logAudit(
+            $currentUser['username'],
+            'BEC_DOSSIER_SENT',
+            $scan['domain'],
+            implode(' | ', $results) . (!empty($errors) ? ' [Parcial: ' . implode('; ', $errors) . ']' : '')
+        );
+
+        AdminCore::jsonOk([
+            'scan_id' => $newScanId,
+            'scan_ref' => $scanRef,
+            'scan' => $scan,
+            'scan_summary' => $summaryLabel,
+            'pdf_url' => "/api/admin/reports.php?type=bec_pdf&id={$newScanId}",
+            'delivered' => $results,
+            'warnings' => $errors,
+            'message' => implode(' · ', $results) . (!empty($errors) ? ' (Aviso: ' . implode('; ', $errors) . ')' : ''),
         ]);
     }
 

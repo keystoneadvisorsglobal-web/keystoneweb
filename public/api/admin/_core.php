@@ -11,9 +11,23 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILE
 }
 
 class AdminCore {
-    public const CONSOLE_VERSION = '4.6.4';
-    public const CONSOLE_SOL_REF = 'SOL-0423';
+    public const CONSOLE_VERSION = '4.6.5';
+    public const CONSOLE_SOL_REF = 'SOL-0426';
     public const CONSOLE_RELEASE_DATE = '2026-11-30';
+
+    public static function isGenericEmailDomain(string $domain): bool {
+        $d = strtolower(trim($domain));
+        if ($d === '' || strpos($d, 'prospeccion-linkedin.b2b') !== false) {
+            return true;
+        }
+        $generics = [
+            'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.cl', 'hotmail.es',
+            'outlook.com', 'outlook.cl', 'outlook.es', 'live.com', 'live.cl', 'msn.com',
+            'yahoo.com', 'yahoo.es', 'yahoo.cl', 'icloud.com', 'me.com', 'mac.com',
+            'proton.me', 'protonmail.com', 'aol.com', 'zoho.com',
+        ];
+        return in_array($d, $generics, true);
+    }
 
     /**
      * Convierte un timestamp UTC ("YYYY-MM-DD HH:MM:SS") a Hora Oficial de Chile (America/Santiago).
@@ -1181,6 +1195,215 @@ class AdminCore {
         return $res['ok']
             ? ['success' => true, 'http_code' => $res['http_code'], 'instance_used' => $res['instance']]
             : ['success' => false, 'error' => $res['err'] ?: "Gateway retornó HTTP {$res['http_code']}", 'raw' => $res['resp']];
+    }
+
+    /**
+     * Envía un Dosier PDF Ejecutivo por WhatsApp (Evolution API v2 /message/sendMedia) resolviendo el JID real (+56 / +521 / +1829).
+     */
+    public static function sendWhatsAppDocument(
+        string $phone,
+        string $pdfBytes,
+        string $fileName,
+        string $caption,
+        ?array $overrideCfg = null,
+        ?string $preferredInstance = null
+    ): array {
+        $cfg = $overrideCfg ?? self::getNotificationSettings();
+        $cleanPhone = preg_replace('/[^0-9]/', '', $phone);
+        if (strlen($cleanPhone) < 8) {
+            return ['success' => false, 'error' => 'Número de WhatsApp inválido (incluya código de país, ej. +569... o +52...).'];
+        }
+        if ($pdfBytes === '') {
+            return ['success' => false, 'error' => 'Archivo PDF vacío.'];
+        }
+
+        $gateway = rtrim((string)($cfg['whatsapp_gateway_url'] ?? ''), '/');
+        $apiKey = trim((string)($cfg['whatsapp_api_key'] ?? ''));
+        $fallbackInstance = trim((string)($cfg['whatsapp_instance'] ?? 'keystone-general'));
+        if ($fallbackInstance === '') {
+            $fallbackInstance = 'keystone-general';
+        }
+        $customInst = $preferredInstance !== null
+            ? preg_replace('/[^a-zA-Z0-9_-]/', '', trim($preferredInstance))
+            : '';
+        $instance = $customInst !== '' ? $customInst : $fallbackInstance;
+
+        if ($gateway === '' || $apiKey === '') {
+            self::logDispatch('WHATSAPP_PDF', $cleanPhone, $fileName, 'SKIPPED', 'Gateway WhatsApp no configurado');
+            return ['success' => false, 'error' => 'Gateway WhatsApp sin credenciales configuradas.'];
+        }
+
+        $safeFileName = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $fileName);
+        if (substr(strtolower($safeFileName), -4) !== '.pdf') {
+            $safeFileName .= '.pdf';
+        }
+
+        $sendPdfVia = static function (string $instName) use ($gateway, $apiKey, $cleanPhone, $pdfBytes, $safeFileName, $caption): array {
+            $targetNumber = $cleanPhone;
+
+            // Resolver JID oficial en WhatsApp (crítico para México 52 -> 521, RD 1809/1829, Chile 569)
+            $chCheck = curl_init("{$gateway}/chat/whatsappNumbers/{$instName}");
+            curl_setopt($chCheck, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($chCheck, CURLOPT_POST, true);
+            curl_setopt($chCheck, CURLOPT_TIMEOUT, 6);
+            curl_setopt($chCheck, CURLOPT_HTTPHEADER, [
+                'apikey: ' . $apiKey,
+                'Content-Type: application/json; charset=utf-8',
+            ]);
+            curl_setopt($chCheck, CURLOPT_POSTFIELDS, json_encode(['numbers' => [$cleanPhone]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            $chkResp = curl_exec($chCheck);
+            $chkCode = (int)curl_getinfo($chCheck, CURLINFO_HTTP_CODE);
+            curl_close($chCheck);
+
+            if ($chkCode >= 200 && $chkCode < 300 && $chkResp) {
+                $chkArr = json_decode((string)$chkResp, true);
+                if (is_array($chkArr) && !empty($chkArr[0])) {
+                    if (isset($chkArr[0]['exists']) && $chkArr[0]['exists'] === false) {
+                        return [
+                            'ok' => false,
+                            'http_code' => 422,
+                            'err' => "El número +{$cleanPhone} no registra cuenta activa en WhatsApp.",
+                            'resp' => (string)$chkResp,
+                            'instance' => $instName,
+                            'jid' => $cleanPhone,
+                        ];
+                    }
+                    if (!empty($chkArr[0]['jid'])) {
+                        $jidDigits = preg_replace('/@.*$/', '', (string)$chkArr[0]['jid']);
+                        if ($jidDigits !== '') {
+                            $targetNumber = $jidDigits;
+                        }
+                    }
+                }
+            }
+
+            $payload = json_encode([
+                'number' => $targetNumber,
+                'mediatype' => 'document',
+                'mimetype' => 'application/pdf',
+                'caption' => $caption,
+                'media' => base64_encode($pdfBytes),
+                'fileName' => $safeFileName,
+                'delay' => 900,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            $ch = curl_init("{$gateway}/message/sendMedia/{$instName}");
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 14);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'apikey: ' . $apiKey,
+                'Content-Type: application/json; charset=utf-8',
+            ]);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+
+            $resp = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
+
+            $ok = ($err === '' && $httpCode >= 200 && $httpCode < 300);
+            return [
+                'ok' => $ok,
+                'http_code' => $httpCode,
+                'err' => $err,
+                'resp' => $resp,
+                'instance' => $instName,
+                'jid' => $targetNumber,
+            ];
+        };
+
+        $res = $sendPdfVia($instance);
+        if (!$res['ok'] && $instance !== $fallbackInstance && (int)$res['http_code'] !== 422) {
+            $res = $sendPdfVia($fallbackInstance);
+        }
+
+        self::logDispatch('WHATSAPP_PDF', $res['jid'] ?? $cleanPhone, $safeFileName, $res['ok'] ? 'SENT' : 'FAILED', $res['err'] ?: "HTTP {$res['http_code']}");
+        return $res['ok']
+            ? ['success' => true, 'http_code' => $res['http_code'], 'instance_used' => $res['instance'], 'resolved_number' => $res['jid']]
+            : ['success' => false, 'error' => $res['err'] ?: "Gateway WhatsApp retornó HTTP {$res['http_code']}"];
+    }
+
+    /**
+     * Construye el HTML ejecutivo corporativo para el envío manual 1-clic de Dosier BEC / DNS con adjunto PDF.
+     */
+    public static function buildExecutiveBecEmailHtml(
+        array $scan,
+        string $recipientName = '',
+        string $companyName = '',
+        string $customNote = '',
+        string $ctaUrl = '',
+        string $pixelUrl = ''
+    ): string {
+        $domain = htmlspecialchars((string)($scan['domain'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $score = (int)($scan['score'] ?? 100);
+        $risk = htmlspecialchars((string)($scan['risk_level'] ?? 'Evaluado'), ENT_QUOTES, 'UTF-8');
+        $dmarc = htmlspecialchars((string)($scan['dmarc'] ?? ($scan['dmarc_label'] ?? 'No detectado')), ENT_QUOTES, 'UTF-8');
+        $spf = htmlspecialchars((string)($scan['spf'] ?? ($scan['spf_status'] ?? 'No detectado')), ENT_QUOTES, 'UTF-8');
+        $mx = htmlspecialchars((string)($scan['mx'] ?? ($scan['mx_status'] ?? 'Verificado')), ENT_QUOTES, 'UTF-8');
+        $tls = htmlspecialchars((string)($scan['https_hsts'] ?? ($scan['tls_status'] ?? 'Verificado')), ENT_QUOTES, 'UTF-8');
+
+        $firstName = trim($recipientName) !== '' ? explode(' ', trim($recipientName))[0] : '';
+        $greeting = $firstName !== ''
+            ? 'Hola ' . htmlspecialchars($firstName, ENT_QUOTES, 'UTF-8') . ','
+            : 'Estimado(a),';
+        $orgLabel = trim($companyName) !== ''
+            ? htmlspecialchars(trim($companyName), ENT_QUOTES, 'UTF-8') . " ({$domain})"
+            : $domain;
+
+        $scoreBg = $score >= 85 ? '#064E3B' : ($score >= 65 ? '#78350F' : '#7F1D1D');
+        $scoreBorder = $score >= 85 ? '#10B981' : ($score >= 65 ? '#F59E0B' : '#EF4444');
+        $scoreText = $score >= 85 ? '#6EE7B7' : ($score >= 65 ? '#FCD34D' : '#FCA5A5');
+
+        $noteHtml = '';
+        if (trim($customNote) !== '') {
+            $safeNote = nl2br(htmlspecialchars(trim($customNote), ENT_QUOTES, 'UTF-8'));
+            $noteHtml = "<div style='margin:16px 0;padding:14px 16px;background:#111827;border-left:3px solid #38BDF8;border-radius:8px;font-size:13.5px;line-height:1.65;color:#E2E8F0;'>{$safeNote}</div>";
+        }
+
+        $findingsHtml = '';
+        $findings = is_array($scan['findings'] ?? null) ? array_slice($scan['findings'], 0, 3) : [];
+        foreach ($findings as $f) {
+            $ft = htmlspecialchars((string)($f['title'] ?? 'Control DNS'), ENT_QUOTES, 'UTF-8');
+            $fd = htmlspecialchars((string)($f['desc'] ?? ''), ENT_QUOTES, 'UTF-8');
+            $findingsHtml .= "<li style='margin-bottom:8px;color:#CBD5E1;'><strong style='color:#FFFFFF;'>{$ft}:</strong> {$fd}</li>";
+        }
+        if ($findingsHtml !== '') {
+            $findingsHtml = "<div style='margin-top:18px;'><div style='font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;color:#94A3B8;margin-bottom:8px;'>Principales Hallazgos Detectados</div><ul style='margin:0;padding-left:18px;font-size:13px;line-height:1.6;'>{$findingsHtml}</ul></div>";
+        }
+
+        $finalCta = $ctaUrl !== '' ? $ctaUrl : ('https://keystoneadvisors.cl/trust/?domain=' . rawurlencode((string)($scan['domain'] ?? '')));
+        $pixelTag = $pixelUrl !== '' ? "<img src='" . htmlspecialchars($pixelUrl, ENT_QUOTES, 'UTF-8') . "' width='1' height='1' alt='' style='display:block;opacity:0;' />" : '';
+
+        return "<div style='font-family:Arial,sans-serif;max-width:640px;margin:0 auto;background:#0A0E15;color:#F8FAFC;padding:28px 30px;border-radius:16px;border:1px solid #1E293B;'>"
+            . "<div style='font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#38BDF8;font-weight:bold;'>KEYSTONE ADVISORS GLOBAL · DEEPSHIELD CYBER DEFENSE</div>"
+            . "<h2 style='font-size:19px;color:#FFFFFF;margin:10px 0 16px;line-height:1.35;'>Dosier Ejecutivo de Exposición Anti-BEC &amp; Autenticación DNS — {$domain}</h2>"
+            . "<p style='font-size:14px;line-height:1.65;color:#E2E8F0;margin:0 0 12px;'>{$greeting}</p>"
+            . "<p style='font-size:13.5px;line-height:1.68;color:#CBD5E1;margin:0 0 14px;'>Te comparto adjunto en PDF el <strong>Dosier Ejecutivo de Superficie BEC &amp; Autenticación DNS</strong> realizado de forma 100% pasiva y confidencial sobre los registros públicos de <strong>{$orgLabel}</strong>, evaluando su nivel actual de protección frente a suplantación de identidad ejecutiva (Business Email Compromise) e ingeniería social asistida por IA.</p>"
+            . $noteHtml
+            . "<div style='margin:18px 0;padding:16px 18px;background:{$scoreBg};border:1px solid {$scoreBorder};border-radius:12px;'>"
+            . "<div style='font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:{$scoreText};font-weight:bold;'>Índice de Blindaje Actual</div>"
+            . "<div style='font-size:24px;font-weight:bold;color:#FFFFFF;margin-top:4px;'>{$score} / 100 <span style='font-size:13px;font-weight:normal;color:#E2E8F0;'>· {$risk}</span></div>"
+            . "</div>"
+            . "<table width='100%' cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12.5px;background:#0F172A;border:1px solid #1E293B;border-radius:10px;overflow:hidden;'>"
+            . "<tr><td style='padding:9px 12px;border-bottom:1px solid #1E293B;color:#94A3B8;width:38%;'><strong>Política DMARC (_dmarc)</strong></td><td style='padding:9px 12px;border-bottom:1px solid #1E293B;color:#F8FAFC;'>{$dmarc}</td></tr>"
+            . "<tr><td style='padding:9px 12px;border-bottom:1px solid #1E293B;color:#94A3B8;'><strong>Política SPF (RFC 7208)</strong></td><td style='padding:9px 12px;border-bottom:1px solid #1E293B;color:#F8FAFC;'>{$spf}</td></tr>"
+            . "<tr><td style='padding:9px 12px;border-bottom:1px solid #1E293B;color:#94A3B8;'><strong>Correo Entrante (MX)</strong></td><td style='padding:9px 12px;border-bottom:1px solid #1E293B;color:#F8FAFC;'>{$mx}</td></tr>"
+            . "<tr><td style='padding:9px 12px;color:#94A3B8;'><strong>Transporte TLS / HSTS</strong></td><td style='padding:9px 12px;color:#F8FAFC;'>{$tls}</td></tr>"
+            . "</table>"
+            . $findingsHtml
+            . "<div style='margin:22px 0 18px;padding:12px 14px;background:#0F172A;border:1px dashed #334155;border-radius:10px;font-size:12.5px;color:#BAE6FD;'>"
+            . "📎 <strong>Informe PDF Adjunto:</strong> Encontrarás en este correo el documento <code>Dosier_BEC_{$domain}.pdf</code> listo para revisión con tu equipo de TI, CISO o Directorio."
+            . "</div>"
+            . "<div style='margin:22px 0;'>"
+            . "<a href='" . htmlspecialchars($finalCta, ENT_QUOTES, 'UTF-8') . "' style='display:inline-block;background:#34D399;color:#06281E;font-weight:bold;font-size:12.5px;text-decoration:none;padding:12px 22px;border-radius:8px;'>Verificar Postura en Vivo en Keystone Trust Center &rarr;</a>"
+            . "</div>"
+            . "<hr style='border:0;border-top:1px solid #1E293B;margin:22px 0 16px;'/>"
+            . "<div style='font-size:12px;color:#E2E8F0;font-weight:bold;'>Rodrigo Díaz</div>"
+            . "<div style='font-size:11.5px;color:#94A3B8;margin-top:2px;'>Socio Director · Keystone Advisors Global · Salesforce FSC, DeepShield &amp; Gobierno IA</div>"
+            . "<div style='font-size:11px;color:#64748B;margin-top:2px;'>contacto@keystoneadvisors.cl · +56 9 3064 0431 · keystoneadvisors.cl</div>"
+            . $pixelTag
+            . "</div>";
     }
 
     /**

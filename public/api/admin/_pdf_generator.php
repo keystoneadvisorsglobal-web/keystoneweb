@@ -48,7 +48,13 @@ class KeystoneExecutivePdf extends FPDF {
         $this->SetFont('Arial', '', 8);
         $this->SetTextColor(148, 163, 184);
         $this->Cell(110, 4.5, $this->enc($this->subtitle), 0, 0, 'L');
-        $this->Cell(0, 4.5, $this->enc('Emitido: ' . date('d/m/Y H:i') . ' UTC'), 0, 1, 'R');
+        try {
+            $dtCl = new DateTime('now', new DateTimeZone('America/Santiago'));
+            $issuedStr = $dtCl->format('d/m/Y H:i') . ' CLT';
+        } catch (Throwable $e) {
+            $issuedStr = date('d/m/Y H:i');
+        }
+        $this->Cell(0, 4.5, $this->enc('Emitido: ' . $issuedStr), 0, 1, 'R');
 
         $this->SetY(31);
     }
