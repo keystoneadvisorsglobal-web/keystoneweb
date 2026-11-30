@@ -25,6 +25,10 @@ if ($method === 'GET') {
               AND COALESCE(cadence_status, 'IDLE') = 'IDLE'
         ");
 
+        $bounds = AdminCore::chileTodayBoundsUtc();
+        $stSentToday = $db->prepare("SELECT COUNT(*) FROM outbound_dispatches WHERE created_at >= ? AND created_at <= ?");
+        $stSentToday->execute([$bounds['start_utc'], $bounds['end_utc']]);
+
         $stats = [
             'total_b2b' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT'")->fetchColumn(),
             'valid_email_count' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT' AND email NOT LIKE 'pendiente-correo-%'")->fetchColumn(),
@@ -35,7 +39,7 @@ if ($method === 'GET') {
             'touch3_sent' => (int)$db->query("SELECT COUNT(*) FROM outbound_dispatches WHERE touch_step = 3")->fetchColumn(),
             'opened_or_clicked' => (int)$db->query("SELECT COUNT(*) FROM outbound_dispatches WHERE opened_at IS NOT NULL OR clicked_at IS NOT NULL")->fetchColumn(),
             'stopped_replies' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE cadence_status = 'STOPPED_REPLY'")->fetchColumn(),
-            'sent_today' => (int)$db->query("SELECT COUNT(*) FROM outbound_dispatches WHERE date(created_at) = date('now')")->fetchColumn(),
+            'sent_today' => (int)$stSentToday->fetchColumn(),
         ];
 
         $sampleLeads = $db->query("

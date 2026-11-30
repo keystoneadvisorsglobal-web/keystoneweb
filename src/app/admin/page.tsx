@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AdminConsoleClient from "./AdminConsoleClient";
 
 export const metadata: Metadata = {
-  title: "Keystone Command Console v4.6.2 | Gobierno Ejecutivo, Growth & Telemetría",
+  title: "Keystone Command Console v4.6.3 | Gobierno Ejecutivo, Growth & Telemetría",
   description:
     "Consola ejecutiva de gobierno comercial B2B, radar anti-fraude BEC, TrustZero y configuración espacial en vivo de Keystone Advisors.",
   icons: {
