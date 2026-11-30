@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   ArrowRight,
 } from "lucide-react";
+import { formatChileTime } from "@/utils/chileTime";
 
 interface FunnelStep {
   step: string;
@@ -647,7 +648,7 @@ export default function TelemetryAnalyticsPanel({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/10 text-white/50">
-                <th className="py-2 pr-3">Inicio (UTC)</th>
+                <th className="py-2 pr-3">Inicio (Hora Chile)</th>
                 <th className="py-2 px-2">Origen / Disp.</th>
                 <th className="py-2 px-2">Rutas & Capítulos Visitados</th>
                 <th className="py-2 px-2">Tiempo / Scroll</th>
@@ -665,7 +666,7 @@ export default function TelemetryAnalyticsPanel({
                 (data?.recent_journeys || []).map((j, idx) => (
                   <tr key={idx}>
                     <td className="py-2.5 pr-3 font-mono text-[11px] text-white/65 whitespace-nowrap">
-                      {j.started_at}
+                      {formatChileTime(j.started_at)}
                     </td>
                     <td className="py-2.5 px-2 whitespace-nowrap">
                       <div className="font-semibold text-white">

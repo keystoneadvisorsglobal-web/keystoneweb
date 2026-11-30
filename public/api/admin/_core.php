@@ -11,9 +11,38 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILE
 }
 
 class AdminCore {
-    public const CONSOLE_VERSION = '4.6.2';
-    public const CONSOLE_SOL_REF = 'SOL-0420';
+    public const CONSOLE_VERSION = '4.6.3';
+    public const CONSOLE_SOL_REF = 'SOL-0422';
     public const CONSOLE_RELEASE_DATE = '2026-11-29';
+
+    /**
+     * Convierte un timestamp UTC ("YYYY-MM-DD HH:MM:SS") a Hora Oficial de Chile (America/Santiago).
+     */
+    public static function toChileTime(?string $utcTs): ?string {
+        if ($utcTs === null || trim($utcTs) === '') {
+            return $utcTs;
+        }
+        try {
+            $dt = new DateTime(trim($utcTs), new DateTimeZone('UTC'));
+            $dt->setTimezone(new DateTimeZone('America/Santiago'));
+            return $dt->format('Y-m-d H:i:s');
+        } catch (Throwable $e) {
+            return $utcTs;
+        }
+    }
+
+    public static function chileTodayBoundsUtc(): array {
+        $tzCl = new DateTimeZone('America/Santiago');
+        $tzUtc = new DateTimeZone('UTC');
+        $startCl = new DateTime('today 00:00:00', $tzCl);
+        $endCl = new DateTime('today 23:59:59', $tzCl);
+        $startCl->setTimezone($tzUtc);
+        $endCl->setTimezone($tzUtc);
+        return [
+            'start_utc' => $startCl->format('Y-m-d H:i:s'),
+            'end_utc' => $endCl->format('Y-m-d H:i:s'),
+        ];
+    }
 
     private static ?PDO $pdo = null;
 

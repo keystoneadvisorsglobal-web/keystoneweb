@@ -19,6 +19,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { formatChileTime } from "@/utils/chileTime";
 
 interface TouchTemplate {
   label: string;
@@ -457,7 +458,7 @@ export default function EmailCadenceStudio({
                 Reloj Cron:{" "}
                 <strong className="text-emerald-300">
                   {runtimeState?.last_cron_run?.executed_at
-                    ? `Activo (${runtimeState.last_cron_run.executed_at} UTC)`
+                    ? `Activo (${formatChileTime(runtimeState.last_cron_run.executed_at)} CLT)`
                     : "Esperando primer pulso"}
                 </strong>
               </span>
@@ -1237,7 +1238,7 @@ export default function EmailCadenceStudio({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/10 text-white/45">
-                <th className="py-2 pr-3">Fecha (UTC)</th>
+                <th className="py-2 pr-3">Fecha (Hora Chile)</th>
                 <th className="py-2 px-2">Toque</th>
                 <th className="py-2 px-2">Destinatario</th>
                 <th className="py-2 px-2">Asunto</th>
@@ -1256,7 +1257,7 @@ export default function EmailCadenceStudio({
                 dispatches.map((d) => (
                   <tr key={d.id}>
                     <td className="py-2.5 pr-3 font-mono text-[11px] text-white/60 whitespace-nowrap">
-                      {d.created_at}
+                      {formatChileTime(d.created_at)}
                     </td>
                     <td className="py-2.5 px-2 whitespace-nowrap">
                       <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10.5px] font-bold text-sky-300">

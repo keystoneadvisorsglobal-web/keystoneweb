@@ -46,6 +46,7 @@ import {
 import QRCode from "qrcode";
 import TelemetryAnalyticsPanel from "@/components/admin/TelemetryAnalyticsPanel";
 import GrowthOmnichannelStudio from "@/components/admin/GrowthOmnichannelStudio";
+import { formatChileTime } from "@/utils/chileTime";
 import {
   SPATIAL_THEMES,
   type SpatialThemeId,
@@ -434,8 +435,8 @@ export default function AdminConsoleClient() {
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string>("");
-  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.2");
-  const [consoleSol, setConsoleSol] = useState<string>("SOL-0420");
+  const [consoleVersion, setConsoleVersion] = useState<string>("4.6.3");
+  const [consoleSol, setConsoleSol] = useState<string>("SOL-0422");
   const [googleSsoEnabled, setGoogleSsoEnabled] = useState<boolean>(true);
 
   // Login & 2FA Gate
@@ -2348,7 +2349,7 @@ export default function AdminConsoleClient() {
                                       {row.order_ref}
                                     </div>
                                     <div className="text-[10px] text-white/40">
-                                      {row.created_at}
+                                      {formatChileTime(row.created_at)}
                                     </div>
                                   </td>
                                   <td className="py-3.5 px-4">
@@ -2526,7 +2527,7 @@ export default function AdminConsoleClient() {
                                   {s.scan_ref}
                                 </div>
                                 <div className="text-[10px] text-white/40">
-                                  {s.created_at}
+                                  {formatChileTime(s.created_at)}
                                 </div>
                               </td>
                               <td className="py-3.5 px-4 font-semibold text-white">
@@ -4175,7 +4176,7 @@ export default function AdminConsoleClient() {
                           <span>
                             Último ciclo:{" "}
                             <strong className="text-white">
-                              {lastCronRun.executed_at}
+                              {formatChileTime(lastCronRun.executed_at)} CLT
                             </strong>{" "}
                             ({lastCronRun.duration_sec}s) · Dominios:{" "}
                             {lastCronRun.watchdog_checked} · RUA nuevos:{" "}
@@ -5046,7 +5047,7 @@ export default function AdminConsoleClient() {
                                 <div className="text-[11px] text-white/40 font-mono">
                                   {Math.max(1, Math.round(va.file_size / 1024))}{" "}
                                   KB · Subido por @{va.uploaded_by} ·{" "}
-                                  {va.created_at}
+                                  {formatChileTime(va.created_at)}
                                 </div>
                               </div>
 
@@ -5720,7 +5721,7 @@ export default function AdminConsoleClient() {
                             {d.status}
                           </span>
                           <span className="text-[10px] text-white/35 font-mono">
-                            {d.created_at}
+                            {formatChileTime(d.created_at)}
                           </span>
                         </div>
                       </div>
@@ -5955,7 +5956,7 @@ export default function AdminConsoleClient() {
                               </div>
                               <div className="text-[11px] text-white/45">
                                 {u.email ? `${u.email} · ` : ""}Último acceso:{" "}
-                                {u.last_login || "Sin registro"}
+                                {u.last_login ? formatChileTime(u.last_login) : "Sin registro"}
                               </div>
                             </div>
 
@@ -6131,7 +6132,7 @@ export default function AdminConsoleClient() {
                             <span className="text-white/60">{log.detail}</span>
                           </div>
                           <span className="text-[11px] text-white/35 font-mono">
-                            {log.created_at} · {log.ip_address}
+                            {formatChileTime(log.created_at)} · {log.ip_address}
                           </span>
                         </div>
                       ))}
