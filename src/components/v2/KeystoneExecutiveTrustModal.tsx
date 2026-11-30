@@ -23,6 +23,9 @@ export const OFFICIAL_SALESFORCE_APPEXCHANGE_URL =
 export const FOUNDER_LINKEDIN_URL =
   "https://www.linkedin.com/in/rodrigoandresdiazguzman/";
 
+export const COMPANY_LINKEDIN_URL =
+  "https://www.linkedin.com/company/keystone-advisors-global/";
+
 export interface VerifiedCaseStudy {
   id: string;
   sector: string;
@@ -111,16 +114,28 @@ export function KeystoneExecutiveTrustContent({
             <span>SOCIO CONSULTOR OFICIAL CERTIFICADO POR SALESFORCE</span>
           </div>
 
-          <a
-            href={OFFICIAL_SALESFORCE_APPEXCHANGE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 hover:bg-amber-300 text-amber-200 hover:text-[#020617] border border-amber-300/40 text-[11px] font-bold transition-colors"
-          >
-            <Award className="w-3.5 h-3.5 shrink-0" />
-            <span>Verificar Ficha Oficial en Salesforce AppExchange</span>
-            <ExternalLink className="w-3 h-3 shrink-0" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={OFFICIAL_SALESFORCE_APPEXCHANGE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 hover:bg-amber-300 text-amber-200 hover:text-[#020617] border border-amber-300/40 text-[11px] font-bold transition-colors"
+            >
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span>Ficha en Salesforce AppExchange</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+
+            <a
+              href={COMPANY_LINKEDIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] hover:bg-white text-slate-200 hover:text-[#020617] border border-white/15 text-[11px] font-bold transition-colors"
+            >
+              <span>LinkedIn Keystone Global</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+          </div>
         </div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
