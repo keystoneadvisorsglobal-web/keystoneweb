@@ -4,6 +4,7 @@
  * Banners IA (Cloudflare FLUX.1 / Gemini), LinkedIn Dual, Caballo de Troya DNS & Bandeja IMAP (SOL-0336 / SOL-0342 / SOL-0411)
  */
 require_once __DIR__ . '/_core.php';
+require_once __DIR__ . '/_pdf_generator.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -517,18 +518,77 @@ if ($method === 'GET') {
     $campaigns = $db->query("SELECT * FROM growth_campaigns ORDER BY id DESC LIMIT 50")->fetchAll();
     $outbound = $db->query("SELECT * FROM outbound_dispatches ORDER BY id DESC LIMIT 80")->fetchAll();
 
-    // Cartera de Prospectos B2B (los 213 ejecutivos + nuevas cargas) lista para accionar desde Growth
+    // Cartera completa (Solicitudes Inbound Web + 213 Ejecutivos Outbound B2B) lista para accionar desde Growth (SOL-0426)
     $prospects = $db->query("
         SELECT
-            m.id, m.order_ref, m.contact_name, m.email, m.domain, m.company, m.role_title,
-            m.country, m.pillar, m.service_name, m.status, m.notes, m.scan_summary, m.created_at,
+            m.id, m.order_ref, COALESCE(m.contact_name, '') AS contact_name, m.email, m.domain,
+            COALESCE(m.company, '') AS company, COALESCE(m.role_title, '') AS role_title,
+            COALESCE(m.phone, '') AS phone, COALESCE(m.country, '') AS country,
+            COALESCE(NULLIF(m.lead_origin, ''), 'INBOUND_WEB') AS lead_origin,
+            m.pillar, m.service_name, m.status, m.notes, m.scan_summary, m.created_at,
             (SELECT b.score FROM bec_scans b WHERE LOWER(b.domain) = LOWER(m.domain) ORDER BY b.id DESC LIMIT 1) AS bec_score,
             (SELECT b.dmarc_label FROM bec_scans b WHERE LOWER(b.domain) = LOWER(m.domain) ORDER BY b.id DESC LIMIT 1) AS dmarc_label
         FROM micro_leads m
-        WHERE COALESCE(m.lead_origin, 'INBOUND_WEB') = 'OUTBOUND_PROSPECT'
-        ORDER BY CASE WHEN COALESCE(m.status, 'NUEVO') = 'NUEVO' THEN 0 ELSE 1 END ASC, m.id DESC
-        LIMIT 300
+        ORDER BY
+            CASE WHEN COALESCE(NULLIF(m.lead_origin, ''), 'INBOUND_WEB') = 'INBOUND_WEB' THEN 0 ELSE 1 END ASC,
+            CASE WHEN COALESCE(m.status, 'NUEVO') = 'NUEVO' THEN 0 ELSE 1 END ASC,
+            m.id DESC
+        LIMIT 400
     ")->fetchAll();
+
+    $knownMap = [
+        'inmotion.com.do' => 'INMOTION',
+        'falp.org' => 'FALP · Fundación Arturo López Pérez',
+        'kvz.cl' => 'KUVAZ SOLUTIONS',
+        'dercoparts.cl' => 'DERCO / DERCOPARTS',
+        'bv.com.do' => 'BANCO VIMENCA',
+        'bsc.com.do' => 'BANCO SANTA CRUZ',
+    ];
+    $slugToCorp = [];
+    foreach ($prospects as $pr) {
+        $pd = strtolower(trim((string)($pr['domain'] ?? '')));
+        $pc = trim((string)($pr['company'] ?? ''));
+        $pn = trim((string)($pr['contact_name'] ?? ''));
+        $pe = strtolower(trim((string)($pr['email'] ?? '')));
+        if ($pd !== '' && !AdminCore::isGenericEmailDomain($pd)) {
+            if (!isset($knownMap[$pd])) {
+                $knownMap[$pd] = $pc !== '' ? $pc : strtoupper($pd);
+            }
+            if ($pn !== '') {
+                $ns = preg_replace('/[^a-z0-9]/', '', strtolower(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $pn) ?: $pn));
+                if (strlen($ns) >= 5) $slugToCorp[$ns] = ['domain' => $pd, 'company' => $pc, 'contact_name' => $pn, 'phone' => (string)$pr['phone']];
+            }
+            if (strpos($pe, '@') !== false && strpos($pe, 'pendiente-correo-') !== 0) {
+                $ls = preg_replace('/[^a-z0-9]/', '', explode('@', $pe)[0]);
+                if (strlen($ls) >= 5 && !isset($slugToCorp[$ls])) {
+                    $slugToCorp[$ls] = ['domain' => $pd, 'company' => $pc, 'contact_name' => $pn, 'phone' => (string)$pr['phone']];
+                }
+            }
+        }
+    }
+    foreach ($prospects as &$pRef) {
+        $pd = strtolower(trim((string)($pRef['domain'] ?? '')));
+        if (!AdminCore::isGenericEmailDomain($pd)) {
+            $pRef['suggested_corp_domain'] = $pd;
+            continue;
+        }
+        $pe = strtolower(trim((string)($pRef['email'] ?? '')));
+        $ls = strpos($pe, '@') !== false ? preg_replace('/[^a-z0-9]/', '', explode('@', $pe)[0]) : '';
+        $ns = $pRef['contact_name'] !== '' ? preg_replace('/[^a-z0-9]/', '', strtolower(@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $pRef['contact_name']) ?: $pRef['contact_name'])) : '';
+        $hit = ($ns !== '' && isset($slugToCorp[$ns])) ? $slugToCorp[$ns] : (($ls !== '' && isset($slugToCorp[$ls])) ? $slugToCorp[$ls] : null);
+        $pRef['suggested_corp_domain'] = $hit ? $hit['domain'] : '';
+        if ($hit) {
+            if ($pRef['contact_name'] === '' && $hit['contact_name'] !== '') $pRef['contact_name'] = $hit['contact_name'];
+            if ($pRef['company'] === '' && $hit['company'] !== '') $pRef['company'] = $hit['company'];
+            if ($pRef['phone'] === '' && $hit['phone'] !== '') $pRef['phone'] = $hit['phone'];
+        }
+    }
+    unset($pRef);
+
+    $knownDomainsOut = [];
+    foreach ($knownMap as $dk => $cl) {
+        $knownDomainsOut[] = ['domain' => $dk, 'company' => $cl];
+    }
 
     $gclidLeads = $db->query("
         SELECT id, order_ref, email, company, domain, service_name, status, gclid, li_fat_id, utm_source, utm_campaign, created_at
@@ -557,6 +617,7 @@ if ($method === 'GET') {
         'growth_campaigns' => $campaigns,
         'outbound_dispatches' => $outbound,
         'b2b_prospects' => $prospects,
+        'known_domains' => $knownDomainsOut,
         'attributed_leads' => $gclidLeads,
     ]);
 }
@@ -1202,10 +1263,53 @@ if ($method === 'POST') {
         }
 
         $emailDomain = strtolower(substr(strrchr($toEmail, '@'), 1));
+        $attachBecPdf = !empty($body['attach_bec_pdf']);
+        $becDomainRaw = strtolower(trim((string)($body['bec_domain'] ?? '')));
+        $becDomainRaw = preg_replace('/^https?:\/\/(www\.)?/i', '', $becDomainRaw);
+        $becDomainRaw = trim(explode('/', $becDomainRaw)[0]);
+        if ($becDomainRaw === '' && !AdminCore::isGenericEmailDomain($emailDomain)) {
+            $becDomainRaw = $emailDomain;
+        }
+
+        $pdfBytes = null;
+        $pdfFilename = 'Dosier_Keystone.pdf';
+        $attachedScanNote = '';
+
+        if ($attachBecPdf) {
+            if ($becDomainRaw === '' || AdminCore::isGenericEmailDomain($becDomainRaw)) {
+                AdminCore::jsonError('Para adjuntar el Dosier PDF BEC indique un dominio corporativo válido (ej. inmotion.com.do o falp.org).', 422);
+            }
+            try {
+                $scanBec = AdminCore::runPassiveDomainCheck($becDomainRaw);
+            } catch (InvalidArgumentException $e) {
+                AdminCore::jsonError('Dominio BEC inválido: ' . $becDomainRaw, 422);
+            }
+            $scanRefBec = 'BEC-' . strtoupper(substr(md5(uniqid((string)mt_rand(), true)), 0, 7));
+            $db->prepare("
+                INSERT INTO bec_scans (scan_ref, domain, email, score, risk_level, dmarc_label, spf_status, mx_status, tls_status, ip_address)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ")->execute([
+                $scanRefBec,
+                $scanBec['domain'],
+                $toEmail,
+                $scanBec['score'],
+                $scanBec['risk_level'],
+                $scanBec['dmarc'],
+                $scanBec['spf'],
+                $scanBec['mx'],
+                $scanBec['https_hsts'],
+                AdminCore::anonymizeIp(),
+            ]);
+            $pdfBytes = KeystoneExecutivePdf::buildBecDossierBytes(array_merge($scanBec, ['scan_ref' => $scanRefBec]));
+            $pdfFilename = 'Dosier_BEC_' . preg_replace('/[^a-zA-Z0-9.-]/', '_', (string)$scanBec['domain']) . '.pdf';
+            $emailDomain = (string)$scanBec['domain'];
+            $attachedScanNote = "<div style='margin:16px 0;padding:12px 14px;background:#0F172A;border:1px dashed #38BDF8;border-radius:8px;font-size:12.5px;color:#BAE6FD;'>📎 <strong>Dosier Ejecutivo Adjunto:</strong> <code>" . htmlspecialchars($pdfFilename, ENT_QUOTES, 'UTF-8') . "</code> (Score " . (int)$scanBec['score'] . "/100 · DMARC: " . htmlspecialchars((string)$scanBec['dmarc'], ENT_QUOTES, 'UTF-8') . ")</div>";
+        }
+
         $trackTok = 'out_' . bin2hex(random_bytes(12));
         $host = AdminCore::safeHost();
         $pixelUrl = "https://{$host}/api/track.php?o={$trackTok}";
-        $ctaUrl = "https://{$host}/api/track.php?c={$trackTok}&p=trust";
+        $ctaUrl = "https://{$host}/api/track.php?c={$trackTok}&p=trust&domain=" . rawurlencode($emailDomain);
 
         $safeSubjectHtml = htmlspecialchars($subj, ENT_QUOTES, 'UTF-8');
         $bodyParagraphs = nl2br(htmlspecialchars($rawBodyText, ENT_QUOTES, 'UTF-8'));
@@ -1214,6 +1318,7 @@ if ($method === 'POST') {
             . "<div style='font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#38BDF8;font-weight:bold;'>KEYSTONE ADVISORS GLOBAL · BRIEFING EJECUTIVO</div>"
             . "<h2 style='font-size:18px;color:#FFFFFF;margin:12px 0 16px;'>{$safeSubjectHtml}</h2>"
             . "<p style='font-size:13.5px;line-height:1.68;color:#CBD5E1;'>{$bodyParagraphs}</p>"
+            . $attachedScanNote
             . "<div style='margin:24px 0;'>"
             . "<a href='{$ctaUrl}' style='display:inline-block;background:#FFFFFF;color:#0A0E15;font-weight:bold;font-size:12px;text-decoration:none;padding:12px 22px;border-radius:8px;'>Revisar Trust Center &amp; Arquitectura Keystone (" . htmlspecialchars($emailDomain, ENT_QUOTES, 'UTF-8') . ") &rarr;</a>"
             . "</div>"
@@ -1223,7 +1328,7 @@ if ($method === 'POST') {
             . "</div>";
 
         $cfg = AdminCore::getNotificationSettings();
-        $sendRes = AdminCore::sendSmtpEmail($toEmail, $subj, $html, $cfg);
+        $sendRes = AdminCore::sendSmtpEmail($toEmail, $subj, $html, $cfg, $pdfBytes, $pdfFilename);
         if (!$sendRes['success']) {
             AdminCore::jsonError('Fallo despacho SMTP: ' . ($sendRes['error'] ?? 'Revise credenciales SMTP'), 500);
         }

@@ -7,16 +7,76 @@
   --foreground: #1E2530;
 }
 
+html {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
+  width: 100%;
+  max-width: 100vw;
   color: var(--foreground);
   background: var(--background);
   font-family: Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overflow-x: hidden;
+  overscroll-behavior-x: none;
   background-image:
     radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.08) 0%, transparent 40%),
     radial-gradient(circle at 100% 20%, rgba(2, 132, 199, 0.06) 0%, transparent 50%),
     radial-gradient(circle at 0% 60%, rgba(0, 51, 102, 0.04) 0%, transparent 40%);
   background-attachment: fixed;
+}
+
+/* Prevenir auto-zoom de iOS Safari (<16px) al tocar inputs en pantallas móviles */
+@media (max-width: 639px) {
+  input[type="email"],
+  input[type="text"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"] {
+    font-size: 16px !important;
+  }
+}
+
+/* =========================================================================
+   MODO SMARTPHONE HORIZONTAL (MOBILE LANDSCAPE: max-height 500px)
+   Evita que los estilos de escritorio (sm: >=640px) colisionen cuando se gira el teléfono!
+   ========================================================================= */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ks-hud-root {
+    padding: 6px 14px !important;
+  }
+  .ks-brand-canvas {
+    width: 148px !important;
+    height: 38px !important;
+  }
+  .ks-landscape-hide {
+    display: none !important;
+  }
+  .ks-pillar-title {
+    font-size: 15.5px !important;
+    line-height: 1.2 !important;
+    max-width: 560px !important;
+  }
+  .ks-pillar-kicker {
+    font-size: 8.5px !important;
+    margin-bottom: 2px !important;
+    padding: 1px 8px !important;
+  }
+  .ks-pillar-cta {
+    padding: 5px 14px !important;
+    font-size: 11px !important;
+  }
+  .ks-bottom-nav {
+    padding: 4px 14px !important;
+  }
+  .ks-bottom-nav-label {
+    font-size: 11.5px !important;
+    letter-spacing: 0.1em !important;
+  }
 }
 
 /* Glassmorphism Classes */
