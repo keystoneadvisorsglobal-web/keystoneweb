@@ -194,18 +194,25 @@ if (!empty($_GET['c'])) {
     exit;
 }
 
-if (!empty($_GET['optout'])) {
-    $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$_GET['optout']);
-    if ($tok !== '') {
+if (!empty($_GET['optout']) || !empty($_POST['optout_confirm'])) {
+    $rawTok = !empty($_POST['optout_confirm']) ? (string)$_POST['optout_confirm'] : (string)$_GET['optout'];
+    $tok = preg_replace('/[^a-zA-Z0-9_-]/', '', $rawTok);
+    header('Content-Type: text/html; charset=utf-8');
+
+    // Solo ejecutar la baja real cuando el usuario humano confirma vía POST (bloquea robots SafeLinks/Mimecast en GET)
+    if ($method === 'POST' && $tok !== '') {
         $st = $db->prepare("SELECT lead_id FROM outbound_dispatches WHERE track_token = ? LIMIT 1");
         $st->execute([$tok]);
         $lid = (int)($st->fetchColumn() ?: 0);
         if ($lid > 0) {
-            $db->prepare("UPDATE micro_leads SET cadence_status = 'PAUSED', notes = COALESCE(notes, '') || ' · [Opt-out solicitado]', updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$lid]);
+            $db->prepare("UPDATE micro_leads SET cadence_status = 'PAUSED', notes = COALESCE(notes, '') || ' · [Opt-out confirmado por usuario]', updated_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([$lid]);
         }
+        echo "<!doctype html><html lang='es'><body style='font-family:Arial,sans-serif;background:#080B11;color:#F8FAFC;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='max-width:440px;padding:28px;border:1px solid #1E293B;border-radius:14px;text-align:center;'><h2 style='font-size:17px;margin:0 0 8px;'>Preferencia registrada</h2><p style='font-size:13px;color:#94A3B8;margin:0;'>Hemos detenido los recordatorios automáticos para su correo corporativo.</p></div></body></html>";
+        exit;
     }
-    header('Content-Type: text/html; charset=utf-8');
-    echo "<!doctype html><html lang='es'><body style='font-family:Arial,sans-serif;background:#080B11;color:#F8FAFC;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='max-width:440px;padding:28px;border:1px solid #1E293B;border-radius:14px;text-align:center;'><h2 style='font-size:17px;margin:0 0 8px;'>Preferencia registrada</h2><p style='font-size:13px;color:#94A3B8;margin:0;'>Hemos detenido los recordatorios automáticos para su correo corporativo.</p></div></body></html>";
+
+    $safeTok = htmlspecialchars($tok, ENT_QUOTES, 'UTF-8');
+    echo "<!doctype html><html lang='es'><body style='font-family:Arial,sans-serif;background:#080B11;color:#F8FAFC;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='max-width:440px;padding:28px;border:1px solid #1E293B;border-radius:14px;text-align:center;'><h2 style='font-size:17px;margin:0 0 10px;'>Confirmar baja de recordatorios</h2><p style='font-size:13px;color:#94A3B8;margin:0 0 18px;'>Para evitar desuscripciones accidentales por filtros automáticos de seguridad, confirme haciendo clic en el botón inferior.</p><form method='POST'><input type='hidden' name='optout_confirm' value='{$safeTok}'/><button type='submit' style='background:#38BDF8;color:#020617;border:0;padding:10px 20px;border-radius:8px;font-weight:bold;font-size:13px;cursor:pointer;'>Confirmar baja</button></form></div></body></html>";
     exit;
 }
 
