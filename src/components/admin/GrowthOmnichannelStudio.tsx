@@ -237,6 +237,8 @@ export default function GrowthOmnichannelStudio({
   const [syncingGads, setSyncingGads] = useState(false);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [bannerStyleHint, setBannerStyleHint] = useState("");
+  const [bannerLogoMode, setBannerLogoMode] = useState<"keystone" | "custom" | "none">("keystone");
+  const [customLogoData, setCustomLogoData] = useState("");
 
   // Outbound & Trojan DNS + BEC PDF Sender States (SOL-0426)
   const [prospectFilterStatus, setProspectFilterStatus] = useState<
@@ -486,6 +488,8 @@ export default function GrowthOmnichannelStudio({
           action: "generate_campaign_banner",
           id,
           style_hint: bannerStyleHint,
+          logo_mode: bannerLogoMode,
+          custom_logo_data: bannerLogoMode === "custom" ? customLogoData : "",
         }),
       });
       const data = await res.json();
@@ -1515,6 +1519,37 @@ export default function GrowthOmnichannelStudio({
                                 placeholder="Indicación visual opcional..."
                                 className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 text-[11px] text-white"
                               />
+                              <select
+                                value={bannerLogoMode}
+                                onChange={(e) =>
+                                  setBannerLogoMode(
+                                    e.target.value as "keystone" | "custom" | "none"
+                                  )
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 text-[11px] text-white"
+                              >
+                                <option value="keystone">Logo Keystone (Oficial)</option>
+                                <option value="custom">Subir Logo Personalizado</option>
+                                <option value="none">Sin Logo</option>
+                              </select>
+                              {bannerLogoMode === "custom" && (
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const reader = new FileReader();
+                                    reader.onload = () => {
+                                      if (typeof reader.result === "string") {
+                                        setCustomLogoData(reader.result);
+                                      }
+                                    };
+                                    reader.readAsDataURL(file);
+                                  }}
+                                  className="w-full text-[10px] text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-white/10 file:text-white"
+                                />
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleRegenBanner(c.id)}
