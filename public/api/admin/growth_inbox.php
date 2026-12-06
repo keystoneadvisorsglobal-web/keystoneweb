@@ -855,8 +855,8 @@ if ($method === 'POST') {
         }
 
         $cfg = AdminCore::getNotificationSettings();
-        $prompt = "High-end corporate B2B technology banner for Keystone Advisors Global ({$camp['pillar_focus']}: {$camp['campaign_name']}). "
-            . "Deep sapphire obsidian #0A0E15 background, crisp cyan #00F0FF and violet #8B5CF6 geometric light, photorealistic 8k, no text clutter. "
+        $prompt = "High-end 3D corporate enterprise technology illustration for {$camp['pillar_focus']}: {$camp['campaign_name']}. "
+            . "Deep sapphire obsidian #0A0E15 background, glowing cyan #00F0FF and violet #8B5CF6 interconnected cloud nodes, isometric data architecture, photorealistic 8k render, zero text, zero letters. "
             . $customStyle;
 
         $logoMode = trim((string)($body['logo_mode'] ?? 'keystone'));
