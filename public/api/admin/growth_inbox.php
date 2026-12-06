@@ -450,7 +450,7 @@ function ksGenerateCreativeBanner(array $cfg, string $prompt): array {
             'Content-Type: application/json',
         ]);
         curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['prompt' => $prompt]));
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['prompt' => $prompt, 'steps' => 4]));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 35);
         $resp = curl_exec($ch);
