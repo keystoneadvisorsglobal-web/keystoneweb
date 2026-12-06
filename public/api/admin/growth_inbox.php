@@ -17,7 +17,7 @@ if ($method === 'GET' && !empty($_GET['public_banner'])) {
         http_response_code(404);
         exit('Not found');
     }
-    $fullPath = dirname(AdminCore::dbPath()) . '/creatives/' . $file;
+    $fullPath = AdminCore::getDataDir() . '/creatives/' . $file;
     if (!is_file($fullPath)) {
         http_response_code(404);
         exit('Banner not found');
@@ -494,7 +494,7 @@ function ksGenerateCreativeBanner(array $cfg, string $prompt): array {
         return ['success' => false, 'error' => 'Configure Cloudflare Workers AI o Google AI Studio en Canales & SSO para generar banners.'];
     }
 
-    $dir = dirname(AdminCore::dbPath()) . '/creatives';
+    $dir = AdminCore::getDataDir() . '/creatives';
     if (!is_dir($dir)) {
         @mkdir($dir, 0750, true);
     }
