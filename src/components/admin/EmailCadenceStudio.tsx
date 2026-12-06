@@ -74,6 +74,7 @@ interface CadenceStats {
   total_b2b: number;
   valid_email_count: number;
   missing_email_count: number;
+  pending_enroll_count?: number;
   active_queue: number;
   touch1_sent: number;
   touch2_sent: number;
@@ -508,15 +509,22 @@ export default function EmailCadenceStudio({
               )}
             </button>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleEnrollAll}
-              className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#020617] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Enrolar {stats?.valid_email_count || 192} con Email</span>
-            </button>
+            {(stats?.pending_enroll_count ?? 0) > 0 ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleEnrollAll}
+                className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#020617] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Enrolar {stats?.pending_enroll_count} Nuevos</span>
+              </button>
+            ) : (
+              <span className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 text-xs font-bold flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5" />
+                <span>✓ Cartera Enrolada</span>
+              </span>
+            )}
 
             <button
               type="button"
