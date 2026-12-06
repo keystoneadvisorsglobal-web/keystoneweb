@@ -1489,7 +1489,7 @@ export default function GrowthOmnichannelStudio({
                                   <img
                                     src={bannerUrl}
                                     alt={c.campaign_name}
-                                    className="w-full h-40 object-cover rounded-xl border border-white/15"
+                                    className="w-full h-56 object-contain bg-[#06090F] rounded-xl border border-white/15"
                                   />
                                   <a
                                     href={bannerUrl}
