@@ -435,7 +435,7 @@ function ksGenerateOmnichannelPack(array $cfg, string $name, string $pillar, str
 /**
  * Helper: Generar Banner 1024x1024 con Cloudflare FLUX.1 Schnell (o Gemini fallback) fuera del árbol Git
  */
-function ksGenerateCreativeBanner(array $cfg, string $prompt): array {
+function ksGenerateCreativeBanner(array $cfg, string $prompt, string $logoMode = 'keystone', string $customLogoData = ''): array {
     $cfAcc = trim((string)($cfg['cf_account_id'] ?? ''));
     $cfTok = trim((string)($cfg['cf_ai_token'] ?? ''));
 
@@ -492,6 +492,50 @@ function ksGenerateCreativeBanner(array $cfg, string $prompt): array {
 
     if (!$imgBytes) {
         return ['success' => false, 'error' => 'Configure Cloudflare Workers AI o Google AI Studio en Canales & SSO para generar banners.'];
+    }
+
+    if ($logoMode !== 'none' && function_exists('imagecreatefromstring')) {
+        $logoBytes = null;
+        if ($logoMode === 'custom' && preg_match('/^data:image\/(?:png|jpeg|jpg|webp);base64,(.+)$/i', $customLogoData, $m)) {
+            $logoBytes = base64_decode($m[1]);
+        } elseif ($logoMode === 'keystone') {
+            $defaultLogo = __DIR__ . '/../../logo-keystone-white.png';
+            if (is_file($defaultLogo)) {
+                $logoBytes = file_get_contents($defaultLogo);
+            }
+        }
+        if ($logoBytes) {
+            $baseImg = @imagecreatefromstring($imgBytes);
+            $logoImg = @imagecreatefromstring($logoBytes);
+            if ($baseImg && $logoImg) {
+                $bw = imagesx($baseImg);
+                $bh = imagesy($baseImg);
+                $lw = imagesx($logoImg);
+                $lh = imagesy($logoImg);
+                if ($bw > 0 && $lw > 0 && $lh > 0) {
+                    $targetW = (int)round($bw * 0.24);
+                    $targetH = (int)round($targetW * ($lh / $lw));
+                    $margin = (int)round($bw * 0.04);
+                    $dstX = $bw - $targetW - $margin;
+                    $dstY = $bh - $targetH - $margin;
+                    imagealphablending($baseImg, true);
+                    imagesavealpha($baseImg, true);
+                    imagecopyresampled($baseImg, $logoImg, $dstX, $dstY, 0, 0, $targetW, $targetH, $lw, $lh);
+                    ob_start();
+                    if ($ext === 'png') {
+                        imagepng($baseImg);
+                    } else {
+                        imagejpeg($baseImg, null, 92);
+                    }
+                    $composited = ob_get_clean();
+                    if ($composited) {
+                        $imgBytes = $composited;
+                    }
+                }
+                imagedestroy($logoImg);
+                imagedestroy($baseImg);
+            }
+        }
     }
 
     $dir = AdminCore::getDataDir() . '/creatives';
@@ -815,7 +859,9 @@ if ($method === 'POST') {
             . "Deep sapphire obsidian #0A0E15 background, crisp cyan #00F0FF and violet #8B5CF6 geometric light, photorealistic 8k, no text clutter. "
             . $customStyle;
 
-        $res = ksGenerateCreativeBanner($cfg, $prompt);
+        $logoMode = trim((string)($body['logo_mode'] ?? 'keystone'));
+        $customLogoData = trim((string)($body['custom_logo_data'] ?? ''));
+        $res = ksGenerateCreativeBanner($cfg, $prompt, $logoMode, $customLogoData);
         if (empty($res['success'])) {
             AdminCore::jsonError($res['error'] ?? 'Error generando banner.', 422);
         }
@@ -1056,7 +1102,7 @@ if ($method === 'POST') {
                 $mUrn = 'urn:li:person:' . $meJson['sub'];
                 if ($targetMode === 'founder') {
                     array_unshift($candidateUrns, $mUrn);
-                } elseif (!in_array($mUrn, $candidateUrns, true)) {
+                } elseif ($targetMode !== 'company' && !in_array($mUrn, $candidateUrns, true)) {
                     $candidateUrns[] = $mUrn;
                 }
             }
