@@ -33,6 +33,7 @@ if ($method === 'GET') {
             'total_b2b' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT'")->fetchColumn(),
             'valid_email_count' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT' AND email NOT LIKE 'pendiente-correo-%'")->fetchColumn(),
             'missing_email_count' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT' AND email LIKE 'pendiente-correo-%'")->fetchColumn(),
+            'pending_enroll_count' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT' AND status = 'NUEVO' AND COALESCE(cadence_status, 'IDLE') IN ('IDLE', 'PAUSED') AND email NOT LIKE 'pendiente-correo-%'")->fetchColumn(),
             'active_queue' => (int)$db->query("SELECT COUNT(*) FROM micro_leads WHERE lead_origin = 'OUTBOUND_PROSPECT' AND cadence_status = 'ACTIVE'")->fetchColumn(),
             'touch1_sent' => (int)$db->query("SELECT COUNT(*) FROM outbound_dispatches WHERE touch_step = 1")->fetchColumn(),
             'touch2_sent' => (int)$db->query("SELECT COUNT(*) FROM outbound_dispatches WHERE touch_step = 2")->fetchColumn(),
@@ -69,12 +70,23 @@ if ($method === 'GET') {
         $rt = KeystoneCadenceLib::getRuntimeState();
         $lastCronRun = AdminCore::getSetting('last_cron_run') ?: null;
         $nextGlobalSendEpoch = (int)($rt['next_global_send_at'] ?? 0);
-        $nextGlobalSendClt = null;
-        if ($nextGlobalSendEpoch > 0) {
-            $dtCl = new DateTime('@' . $nextGlobalSendEpoch);
-            $dtCl->setTimezone(new DateTimeZone('America/Santiago'));
-            $nextGlobalSendClt = $dtCl->format('Y-m-d H:i:s');
+        $tzCl = new DateTimeZone('America/Santiago');
+        $nowCl = new DateTime('now', $tzCl);
+        $candidateTs = max(time(), $nextGlobalSendEpoch);
+        $candCl = new DateTime('@' . $candidateTs);
+        $candCl->setTimezone($tzCl);
+        $dow = (int)$candCl->format('N');
+        $hr = (int)$candCl->format('G');
+        if ($dow >= 6 || $hr < 9 || $hr >= 18) {
+            if ($dow >= 6 || $hr >= 18) {
+                $candCl->modify('+1 day');
+            }
+            while ((int)$candCl->format('N') >= 6) {
+                $candCl->modify('+1 day');
+            }
+            $candCl->setTime(9, 0, 0);
         }
+        $nextGlobalSendClt = $candCl->format('Y-m-d H:i:s');
 
         AdminCore::jsonOk([
             'console_version' => AdminCore::CONSOLE_VERSION,
