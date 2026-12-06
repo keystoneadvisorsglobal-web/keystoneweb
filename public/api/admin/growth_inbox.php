@@ -1073,6 +1073,63 @@ if ($method === 'POST') {
         $lastErr = '';
 
         foreach ($candidateUrns as $authorUrn) {
+            $contentBlock = [
+                'article' => [
+                    'source' => $articleUrl,
+                    'title' => $camp['campaign_name'] . ' | Keystone Advisors Global',
+                ],
+            ];
+
+            if (!empty($camp['banner_filename'])) {
+                $bannerPath = AdminCore::getDataDir() . '/creatives/' . basename((string)$camp['banner_filename']);
+                if (is_file($bannerPath)) {
+                    $chInit = curl_init('https://api.linkedin.com/rest/images?action=initializeUpload');
+                    curl_setopt($chInit, CURLOPT_HTTPHEADER, [
+                        'Authorization: Bearer ' . $liToken,
+                        'Content-Type: application/json',
+                        'LinkedIn-Version: 202610',
+                        'X-Restli-Protocol-Version: 2.0.0',
+                    ]);
+                    curl_setopt($chInit, CURLOPT_POST, true);
+                    curl_setopt($chInit, CURLOPT_POSTFIELDS, json_encode([
+                        'initializeUploadRequest' => ['owner' => $authorUrn],
+                    ]));
+                    curl_setopt($chInit, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($chInit, CURLOPT_TIMEOUT, 15);
+                    $initResp = curl_exec($chInit);
+                    $initCode = (int)curl_getinfo($chInit, CURLINFO_HTTP_CODE);
+                    curl_close($chInit);
+
+                    if ($initCode === 200 && $initResp) {
+                        $initJson = json_decode($initResp, true);
+                        $uploadUrl = $initJson['value']['uploadUrl'] ?? '';
+                        $imageUrn = $initJson['value']['image'] ?? '';
+                        if ($uploadUrl !== '' && $imageUrn !== '') {
+                            $imgBytes = file_get_contents($bannerPath);
+                            $chPut = curl_init($uploadUrl);
+                            curl_setopt($chPut, CURLOPT_CUSTOMREQUEST, 'PUT');
+                            curl_setopt($chPut, CURLOPT_HTTPHEADER, [
+                                'Authorization: Bearer ' . $liToken,
+                                'Content-Type: application/octet-stream',
+                            ]);
+                            curl_setopt($chPut, CURLOPT_POSTFIELDS, $imgBytes);
+                            curl_setopt($chPut, CURLOPT_RETURNTRANSFER, true);
+                            curl_setopt($chPut, CURLOPT_TIMEOUT, 25);
+                            curl_exec($chPut);
+                            $putCode = (int)curl_getinfo($chPut, CURLINFO_HTTP_CODE);
+                            curl_close($chPut);
+                            if ($putCode >= 200 && $putCode < 300) {
+                                $contentBlock = [
+                                    'media' => [
+                                        'id' => $imageUrn,
+                                    ],
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+
             $payload = [
                 'author' => $authorUrn,
                 'commentary' => $fullCommentary,
@@ -1082,12 +1139,7 @@ if ($method === 'POST') {
                     'targetEntities' => [],
                     'thirdPartyDistributionChannels' => [],
                 ],
-                'content' => [
-                    'article' => [
-                        'source' => $articleUrl,
-                        'title' => $camp['campaign_name'] . ' | Keystone Advisors Global',
-                    ],
-                ],
+                'content' => $contentBlock,
                 'lifecycleState' => 'PUBLISHED',
                 'isReshareDisabledByAuthor' => false,
             ];
